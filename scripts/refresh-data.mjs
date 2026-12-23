@@ -1,6 +1,7 @@
 import { sheetNames as sheets, normalizeWorkbookRows } from '../src/lib/skills-framework/workbookSchema.ts';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import JSZip from 'jszip';
 import XLSX from 'xlsx';
 
@@ -82,6 +83,11 @@ async function refresh(old) {
   const sources = [];
   for (const file of files) {
     const bytes = local.length ? await readFile(file) : Buffer.from(await (await get(file)).arrayBuffer());
+    const auditDir = process.env.SKILLS_AUDIT_DIR;
+    if (auditDir) {
+      await mkdir(auditDir, { recursive: true });
+      await writeFile(join(auditDir, hash(bytes) + '.xlsx'), bytes);
+    }
     const workbook = XLSX.read(bytes, { type: 'buffer' });
     const names = [];
     for (const [k, aliases] of Object.entries(sheets)) {

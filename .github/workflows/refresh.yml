@@ -23,11 +23,18 @@ jobs:
       - run: npm ci
       - run: node scripts/refresh-data.mjs
         env:
+          SKILLS_AUDIT_DIR: ${{ runner.temp }}/workbooks
           SKILLS_WORKBOOK_URLS: ${{ vars.SKILLS_WORKBOOK_URLS }}
       - run: node scripts/refresh-data.mjs --check && npm test && npm run build
       - id: check
         run: |
           if ! git diff --quiet -- public/data; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Cross-check changed archive against original workbooks
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install openpyxl==3.1.5
+          "$RUNNER_TEMP/audit/bin/python" scripts/audit-workbooks.py "$RUNNER_TEMP/workbooks"
       - uses: actions/upload-artifact@v4
         if: steps.check.outputs.changed == 'true'
         with:
