@@ -63,3 +63,12 @@ The app supports two client-side data paths:
 
 - Firebase & Github Pages now serves the Vite build output from `dist/`.
 - The previous single-file implementation is preserved at `legacy/index-legacy.html` as a migration reference.
+
+## Dataset maintenance
+
+Run `node scripts/refresh-data.mjs --check` to validate the archive and list unavailable roles.
+Run `node scripts/refresh-data.mjs framework.xlsx mapping.xlsx skills.xlsx` with all three official workbooks to prepare a local update. Review the manifest and `docs/data-changes.json`. A level change appears as one removed and one added assignment.
+
+The weekly Monday 07:17 Singapore check also supports manual dispatch. Set the repository Actions variable `SKILLS_WORKBOOK_URLS` to a JSON array of three public HTTPS workbook URLs from the publisher. Without it the job attempts discovery of three direct government XLSX links on the [Jobs-Skills Portal](https://jobsandskills.skillsfuture.gov.sg/skills-frameworks). Portal access and link format are unconfirmed. A blocked or ambiguous listing fails the job. Enable GitHub Actions PR creation to allow the separate proposal job on main. Only reviewed changes merged into main enter the existing Pages deployment.
+
+See the [audit transcript](docs/reference/original-audit.md) and [delivery plan](docs/enterprise-workbench.md).

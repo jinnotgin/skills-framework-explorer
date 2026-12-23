@@ -1,0 +1,60 @@
+name: Check Skills Framework data
+on:
+  schedule:
+    - cron: '17 23 * * 0'
+  workflow_dispatch:
+concurrency: skills-framework-refresh
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/refresh-data.mjs
+        env:
+          SKILLS_WORKBOOK_URLS: ${{ vars.SKILLS_WORKBOOK_URLS }}
+      - run: node scripts/refresh-data.mjs --check && npm test && npm run build
+      - id: check
+        run: |
+          if ! git diff --quiet -- public/data; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.changed == 'true'
+        with:
+          name: candidate
+          path: |
+            public/data/skills-framework-data.json.zip
+            public/data/skills-framework-data.meta.json
+            docs/data-changes.json
+  propose:
+    needs: validate
+    if: needs.validate.outputs.changed == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: automation/skills-data
+          title: Refresh Skills Framework workbooks
+          commit-message: Refresh verified Skills Framework data
+          body: Review workbook sources and docs/data-changes.json for changed assignments, removals and unavailable roles before merging.
+          add-paths: |
+            public/data/skills-framework-data.json.zip
+            public/data/skills-framework-data.meta.json
+            docs/data-changes.json
