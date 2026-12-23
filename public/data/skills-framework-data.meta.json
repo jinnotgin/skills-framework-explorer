@@ -1,1 +1,39 @@
-{"generatedAt":"2026-04-30T14:26:38+08:00"}
+{
+  "generatedAt": "2026-12-23T04:15:02.415Z",
+  "portal": "https://jobsandskills.swda.gov.sg/skills-frameworks",
+  "sources": [
+    {
+      "file": "https://file.go.gov.sg/jobsandskills-skillsfuture-skills-framework-dataset.xlsx",
+      "sha256": "766fe0bf623a1883a4962cad4a876a2b9ac9c0fee820b40c93e62bffee477e2a",
+      "sheets": [
+        "Job Role_Description",
+        "Job Role_TSC_CCS",
+        "TSC_CCS_K&A",
+        "Job Role_CWF_KT"
+      ]
+    },
+    {
+      "file": "https://file.go.gov.sg/jobsandskills-skillsfuture-unique-skills-list.xlsx",
+      "sha256": "41694821348b12f0f40921442f68b8877587bbc6c7fa370f16188916cd628bf0",
+      "sheets": [
+        "Unique Skills List"
+      ]
+    },
+    {
+      "file": "https://file.go.gov.sg/jobsandskills-skillsfuture-tsc-to-unique-skills-mapping.xlsx",
+      "sha256": "f46bbad2fd336eafc9e00053ce147a267893519cfc8fd3e82ffdeeab863b2aa4",
+      "sheets": [
+        "data"
+      ]
+    }
+  ],
+  "sha256": "152100f14ca7455eb0eada951ea8ddef3ed5a2f63fb41709f2c90b22d9f06eb3",
+  "counts": {
+    "jobRoleDescriptions": 2030,
+    "jobRoleTcsCcs": 44535,
+    "tscKAndA": 150264,
+    "jobRoleCwfKt": 40379,
+    "tscToUnique": 12326,
+    "uniqueSkillsList": 2388
+  }
+}

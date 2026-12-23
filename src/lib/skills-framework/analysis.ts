@@ -5,6 +5,7 @@ import type {
   GlobalSkillAnalysis,
   NormalizedDataset,
   ProficiencyDetail,
+  RawRow,
   RoleKey,
   RoleAnalysisRecord,
   SkillRoleReference,
@@ -55,7 +56,11 @@ interface ResolvedSkillVariant {
   tsc: SkillTsc;
 }
 
-function ensureProficiencyRecord(target: Record<string, ProficiencyDetail>, level: string, proficiencyDescription: string): ProficiencyDetail {
+function ensureProficiencyRecord(
+  target: Record<string, ProficiencyDetail>,
+  level: string,
+  proficiencyDescription: string,
+): ProficiencyDetail {
   if (!target[level]) {
     target[level] = {
       level,
@@ -161,7 +166,10 @@ function getSkillTscTypePriority(skill: { tscs?: SkillTsc[] }): number {
   return Math.min(...skill.tscs.map((tsc) => getTscTypePriority(tsc.type)));
 }
 
-export function compareSkillEntries<T extends { title: string; subtitle: string; skillKey: string; tscs?: SkillTsc[] }>(left: T, right: T): number {
+export function compareSkillEntries<T extends { title: string; subtitle: string; skillKey: string; tscs?: SkillTsc[] }>(
+  left: T,
+  right: T,
+): number {
   return (
     getSkillTscTypePriority(left) - getSkillTscTypePriority(right) ||
     left.title.localeCompare(right.title) ||
@@ -171,17 +179,23 @@ export function compareSkillEntries<T extends { title: string; subtitle: string;
 }
 
 function buildSkillSubtitle(tscs: SkillTsc[], combinedFamilies: string[]): string {
-  const sectors = Array.from(new Set(tscs.map((tsc) => tsc.sector).filter(Boolean))).sort((left, right) => left.localeCompare(right));
+  const sectors = Array.from(new Set(tscs.map((tsc) => tsc.sector).filter(Boolean))).sort((left, right) =>
+    left.localeCompare(right),
+  );
   const codes = [...tscs]
     .sort(compareTscEntries)
     .map((tsc) => tsc.code)
     .filter((code, index, items) => code && items.indexOf(code) === index);
 
   const sectorLabel =
-    sectors.length === 0 ? '' : sectors.length <= 2 ? sectors.join(', ') : `${sectors.slice(0, 2).join(', ')} +${sectors.length - 2} more`;
+    sectors.length === 0
+      ? ''
+      : sectors.length <= 2
+        ? sectors.join(', ')
+        : `${sectors.slice(0, 2).join(', ')} +${sectors.length - 2} more`;
   const familyLabel = combinedFamilies.length > 1 ? `${combinedFamilies.length} families` : '';
   const codeLabel = codes.length === 0 ? '' : codes.length === 1 ? codes[0] : `${codes.length} TSCs`;
-  const parts = [sectorLabel, familyLabel, codeLabel].filter(Boolean);
+  const parts = [sectorLabel, familyLabel, codeLabel, tscs.some((t) => t.mappingOnly) ? 'Mapping only' : ''].filter(Boolean);
 
   return parts.join(' · ');
 }
@@ -280,7 +294,11 @@ function getFamilyAggregates(dataset: NormalizedDataset): Map<string, FamilyAggr
       aggregate.levels.add(proficiency);
     }
 
-    const proficiencyRecord = ensureFamilyProficiencyRecord(aggregate.proficiencies, proficiency, kAndA?.proficiencyDescription ?? '');
+    const proficiencyRecord = ensureFamilyProficiencyRecord(
+      aggregate.proficiencies,
+      proficiency,
+      kAndA?.proficiencyDescription ?? '',
+    );
     pushUniqueText(proficiencyRecord.knowledgeItems, kAndA?.knowledgeItems ?? []);
     pushUniqueText(proficiencyRecord.abilityItems, kAndA?.abilityItems ?? []);
   }
@@ -385,9 +403,14 @@ function getSkillDefinitions(dataset: NormalizedDataset): Map<string, SkillDefin
   return definitions;
 }
 
-function resolveSkillVariant(dataset: NormalizedDataset, code: string, proficiency: string, type: string): ResolvedSkillVariant | null {
+function resolveSkillVariant(
+  dataset: NormalizedDataset,
+  code: string,
+  proficiency: string,
+  type: string,
+  mapping: RawRow,
+): ResolvedSkillVariant | null {
   const info = dataset.tscInfoByCode[code];
-  const mapping = dataset.tscMappingByCodeProf[`${code}|${proficiency}`] ?? dataset.tscMappingByCode[code];
   const title = safeStr(mapping?.parent_skill_title);
   if (!title) {
     return null;
@@ -424,6 +447,7 @@ function resolveSkillVariant(dataset: NormalizedDataset, code: string, proficien
       abilityItems: [...(kAndA?.abilityItems ?? [])],
       category: info?.category ?? '',
       parentSkillTitle: definition.title,
+      mappingOnly: mapping.mapping_status === 'mapping only',
       skillType: definition.skillType,
       isEmerging: definition.isEmerging,
       isCasl: definition.isCasl,
@@ -447,7 +471,10 @@ function sortRoles(roles: SkillRoleReference[]): SkillRoleReference[] {
 function finalizeLocalSkill(skill: UniqueSkillAnalysis): UniqueSkillAnalysis {
   const combinedFamilies = [...skill.combinedFamilies].sort((left, right) => left.localeCompare(right));
   const proficiencies = Object.fromEntries(
-    Object.entries(skill.proficiencies).map(([level, detail]) => [level, { ...detail, tscs: [...detail.tscs].sort(compareTscEntries) }]),
+    Object.entries(skill.proficiencies).map(([level, detail]) => [
+      level,
+      { ...detail, tscs: [...detail.tscs].sort(compareTscEntries) },
+    ]),
   );
 
   return {
@@ -463,7 +490,10 @@ function finalizeLocalSkill(skill: UniqueSkillAnalysis): UniqueSkillAnalysis {
 function finalizeGlobalSkill(skill: GlobalSkillAnalysis): GlobalSkillAnalysis {
   const combinedFamilies = [...skill.combinedFamilies].sort((left, right) => left.localeCompare(right));
   const proficiencies = Object.fromEntries(
-    Object.entries(skill.proficiencies).map(([level, detail]) => [level, { ...detail, tscs: [...detail.tscs].sort(compareTscEntries) }]),
+    Object.entries(skill.proficiencies).map(([level, detail]) => [
+      level,
+      { ...detail, tscs: [...detail.tscs].sort(compareTscEntries) },
+    ]),
   );
 
   return {
@@ -494,8 +524,9 @@ export function buildAnalysis(dataset: NormalizedDataset | null, roleKeys: RoleK
     return cached;
   }
 
-  const selectedKeySet = new Set(roleKeys);
-  const tscRows = dataset.jobRoleTcsCcs.filter((row) => selectedKeySet.has(makeRoleKey(row)));
+  const byRole = new Map<RoleKey, NormalizedDataset['jobRoleTcsCcs']>();
+  for (const key of roleKeys) byRole.set(key, []);
+  for (const row of dataset.jobRoleTcsCcs) byRole.get(makeRoleKey(row))?.push(row);
   const roleResults: AnalysisResults['roles'] = {};
   const globalSkills: AnalysisResults['uniqueSkills'] = {};
   let totalTscs = 0;
@@ -506,7 +537,7 @@ export function buildAnalysis(dataset: NormalizedDataset | null, roleKeys: RoleK
       continue;
     }
 
-    const roleTscs = tscRows.filter((row) => makeRoleKey(row) === roleKey);
+    const roleTscs = byRole.get(roleKey) ?? [];
     const uniqueSkillsMap = new Map<string, UniqueSkillAnalysis>();
     const tscList: SkillTsc[] = [];
 
@@ -515,92 +546,97 @@ export function buildAnalysis(dataset: NormalizedDataset | null, roleKeys: RoleK
       const proficiency = safeStr(row['Proficiency Level']);
       const type = safeStr(row['TSC_CCS Type']);
       const info = dataset.tscInfoByCode[code];
-      const mapping = dataset.tscMappingByCodeProf[`${code}|${proficiency}`] ?? dataset.tscMappingByCode[code];
+      const mappings = dataset.tscMappingsByCodeProf[`${code}|${proficiency}`] ?? [];
+      const mapping = mappings[0];
       const kAndA = dataset.kAndAByCodeProf[`${code}|${proficiency}`];
       const baseTsc: SkillTsc = {
         code,
-        sector: info?.sector || safeStr(mapping?.sector_title),
-        title: info?.title || code,
+        sector: info?.sector || safeStr(mapping?.sector_title) || safeStr(row.Sector),
+        title: info?.title || safeStr(row['TSC_CCS Title']) || code,
         type: info?.type || type,
         proficiency,
         proficiencyDescription: kAndA?.proficiencyDescription ?? '',
         knowledgeItems: [...(kAndA?.knowledgeItems ?? [])],
         abilityItems: [...(kAndA?.abilityItems ?? [])],
         category: info?.category ?? '',
-        parentSkillTitle: safeStr(mapping?.parent_skill_title),
+        parentSkillTitle: mappings.map((m) => safeStr(m.parent_skill_title)).join(' / '),
+        mappingOnly: mappings.some((m) => m.mapping_status === 'mapping only'),
         skillType: safeStr(mapping?.skill_type),
         isEmerging: toBool(mapping?.['Emerging Skills']),
         isCasl: toBool(mapping?.['CASL Skills']),
       };
-      const resolved = resolveSkillVariant(dataset, code, proficiency, type);
+
       tscList.push(baseTsc);
       totalTscs += 1;
 
-      if (!resolved) {
-        continue;
+      for (const target of mappings) {
+        const resolved = resolveSkillVariant(dataset, code, proficiency, type, target);
+        if (!resolved) {
+          continue;
+        }
+
+        const { definition, tsc } = resolved;
+
+        if (!uniqueSkillsMap.has(definition.skillKey)) {
+          uniqueSkillsMap.set(definition.skillKey, {
+            skillKey: definition.skillKey,
+            combinedFamilies: [...definition.combinedFamilies],
+            title: definition.title,
+            subtitle: '',
+            description: definition.description,
+            skillType: definition.skillType,
+            isEmerging: definition.isEmerging,
+            isCasl: definition.isCasl,
+            proficiencies: {},
+            proficiencyLevels: [],
+            tscs: [],
+          });
+        }
+
+        const localSkill = uniqueSkillsMap.get(definition.skillKey)!;
+        localSkill.combinedFamilies = mergeUniqueStrings(localSkill.combinedFamilies, definition.combinedFamilies);
+        const localProficiency = ensureProficiencyRecord(localSkill.proficiencies, proficiency, tsc.proficiencyDescription);
+        pushUnique(localProficiency.knowledgeItems, tsc.knowledgeItems);
+        pushUnique(localProficiency.abilityItems, tsc.abilityItems);
+        pushUniqueTsc(localProficiency.tscs, tsc);
+        pushUniqueTsc(localSkill.tscs, tsc);
+
+        if (!globalSkills[definition.skillKey]) {
+          globalSkills[definition.skillKey] = {
+            skillKey: definition.skillKey,
+            combinedFamilies: [...definition.combinedFamilies],
+            title: definition.title,
+            subtitle: '',
+            description: definition.description,
+            roles: [],
+            proficiencies: {},
+            proficiencyLevels: [],
+            tscs: [],
+          };
+        }
+
+        const globalSkill = globalSkills[definition.skillKey];
+        globalSkill.combinedFamilies = mergeUniqueStrings(globalSkill.combinedFamilies, definition.combinedFamilies);
+        const roleRef = globalSkill.roles.find((item) => item.key === roleKey);
+        if (!roleRef) {
+          globalSkill.roles.push({
+            key: roleKey,
+            name: roleMeta.role,
+            sector: roleMeta.sector,
+            track: roleMeta.track,
+            proficiency,
+            proficiencies: [proficiency],
+          });
+        } else if (!roleRef.proficiencies.includes(proficiency)) {
+          roleRef.proficiencies.push(proficiency);
+        }
+
+        const globalProficiency = ensureProficiencyRecord(globalSkill.proficiencies, proficiency, tsc.proficiencyDescription);
+        pushUnique(globalProficiency.knowledgeItems, tsc.knowledgeItems);
+        pushUnique(globalProficiency.abilityItems, tsc.abilityItems);
+        pushUniqueTsc(globalProficiency.tscs, tsc);
+        pushUniqueTsc(globalSkill.tscs, tsc);
       }
-
-      const { definition, tsc } = resolved;
-
-      if (!uniqueSkillsMap.has(definition.skillKey)) {
-        uniqueSkillsMap.set(definition.skillKey, {
-          skillKey: definition.skillKey,
-          combinedFamilies: [...definition.combinedFamilies],
-          title: definition.title,
-          subtitle: '',
-          description: definition.description,
-          skillType: definition.skillType,
-          isEmerging: definition.isEmerging,
-          isCasl: definition.isCasl,
-          proficiencies: {},
-          proficiencyLevels: [],
-          tscs: [],
-        });
-      }
-
-      const localSkill = uniqueSkillsMap.get(definition.skillKey)!;
-      localSkill.combinedFamilies = mergeUniqueStrings(localSkill.combinedFamilies, definition.combinedFamilies);
-      const localProficiency = ensureProficiencyRecord(localSkill.proficiencies, proficiency, tsc.proficiencyDescription);
-      pushUnique(localProficiency.knowledgeItems, tsc.knowledgeItems);
-      pushUnique(localProficiency.abilityItems, tsc.abilityItems);
-      pushUniqueTsc(localProficiency.tscs, tsc);
-      pushUniqueTsc(localSkill.tscs, tsc);
-
-      if (!globalSkills[definition.skillKey]) {
-        globalSkills[definition.skillKey] = {
-          skillKey: definition.skillKey,
-          combinedFamilies: [...definition.combinedFamilies],
-          title: definition.title,
-          subtitle: '',
-          description: definition.description,
-          roles: [],
-          proficiencies: {},
-          proficiencyLevels: [],
-          tscs: [],
-        };
-      }
-
-      const globalSkill = globalSkills[definition.skillKey];
-      globalSkill.combinedFamilies = mergeUniqueStrings(globalSkill.combinedFamilies, definition.combinedFamilies);
-      const roleRef = globalSkill.roles.find((item) => item.key === roleKey);
-      if (!roleRef) {
-        globalSkill.roles.push({
-          key: roleKey,
-          name: roleMeta.role,
-          sector: roleMeta.sector,
-          track: roleMeta.track,
-          proficiency,
-          proficiencies: [proficiency],
-        });
-      } else if (!roleRef.proficiencies.includes(proficiency)) {
-        roleRef.proficiencies.push(proficiency);
-      }
-
-      const globalProficiency = ensureProficiencyRecord(globalSkill.proficiencies, proficiency, tsc.proficiencyDescription);
-      pushUnique(globalProficiency.knowledgeItems, tsc.knowledgeItems);
-      pushUnique(globalProficiency.abilityItems, tsc.abilityItems);
-      pushUniqueTsc(globalProficiency.tscs, tsc);
-      pushUniqueTsc(globalSkill.tscs, tsc);
     }
 
     const uniqueSkills = Array.from(uniqueSkillsMap.values()).map(finalizeLocalSkill).sort(compareSkillEntries);
@@ -635,6 +671,7 @@ export function buildAnalysis(dataset: NormalizedDataset | null, roleKeys: RoleK
     totalTscs,
   };
 
+  if (datasetCache.size >= 4) datasetCache.delete(datasetCache.keys().next().value!);
   datasetCache.set(cacheKey, result);
   return result;
 }
@@ -648,7 +685,11 @@ export function buildSkillsIndex(dataset: NormalizedDataset | null, roleKeys?: R
   return buildAnalysis(dataset, effectiveRoleKeys);
 }
 
-export function buildCompareRows(results: AnalysisResults | null, role1Key: RoleKey | null, role2Key: RoleKey | null): CompareSkillRow[] {
+export function buildCompareRows(
+  results: AnalysisResults | null,
+  role1Key: RoleKey | null,
+  role2Key: RoleKey | null,
+): CompareSkillRow[] {
   if (!results || !role1Key || !role2Key) {
     return [];
   }
@@ -678,8 +719,12 @@ export function buildCompareRows(results: AnalysisResults | null, role1Key: Role
       subtitle: display.subtitle,
       skill1,
       skill2,
-      prof1: skill1 ? skill1.proficiencyLevels.map((level) => getLevelSortValue(level)).filter((level): level is number => level !== null) : [],
-      prof2: skill2 ? skill2.proficiencyLevels.map((level) => getLevelSortValue(level)).filter((level): level is number => level !== null) : [],
+      prof1: skill1
+        ? skill1.proficiencyLevels.map((level) => getLevelSortValue(level)).filter((level): level is number => level !== null)
+        : [],
+      prof2: skill2
+        ? skill2.proficiencyLevels.map((level) => getLevelSortValue(level)).filter((level): level is number => level !== null)
+        : [],
     };
   });
 }
@@ -767,7 +812,10 @@ export function buildAnalysisFromRoleAnalyses(roleAnalyses: RoleAnalysisRecord[]
   };
 }
 
-export function buildAnalysisResultsFromSkillIndex(skillIndex: GlobalSkillAnalysis[], roleKeys: RoleKey[]): AnalysisResults | null {
+export function buildAnalysisResultsFromSkillIndex(
+  skillIndex: GlobalSkillAnalysis[],
+  roleKeys: RoleKey[],
+): AnalysisResults | null {
   if (!skillIndex.length) {
     return null;
   }

@@ -1,5 +1,6 @@
+import { normalizeWorkbookRows, sheetNames } from './workbookSchema';
 import JSZip from 'jszip';
-import * as XLSX from 'xlsx';
+import type * as XLSX from 'xlsx';
 
 import { makeRoleKey, safeStr, toBool, uniqueBy } from './utils';
 import type {
@@ -23,23 +24,42 @@ const EMPTY_DATA: DatasetRawData = {
   jobRoleCwfKt: [],
 };
 
-function sheetToJsonIfExists(workbook: XLSX.WorkBook, sheetName: string): RawRow[] {
-  if (!workbook.SheetNames.includes(sheetName)) {
-    return [];
+export function extractWorkbooks(XLSX: typeof import('xlsx'), workbooks: Partial<Record<WorkbookKind, XLSX.WorkBook>>) {
+  const rows = (book: WorkbookKind, names: string[]): RawRow[] => {
+    const workbook = workbooks[book];
+    const name = names.find((n) => workbook?.SheetNames.includes(n));
+    return workbook && name ? XLSX.utils.sheet_to_json(workbook.Sheets[name], { defval: null }) : [];
+  };
+  const data = normalizeWorkbookRows({
+    jobRoleDescriptions: rows('framework', sheetNames.jobRoleDescriptions),
+    jobRoleTcsCcs: rows('framework', sheetNames.jobRoleTcsCcs),
+    tscKAndA: rows('framework', sheetNames.tscKAndA),
+    jobRoleCwfKt: rows('framework', sheetNames.jobRoleCwfKt),
+    tscToUnique: rows('tscMap', sheetNames.tscToUnique),
+    uniqueSkillsList: rows('unique', sheetNames.uniqueSkillsList),
+  });
+  if (
+    !data.jobRoleDescriptions.length ||
+    !data.jobRoleTcsCcs.length ||
+    !data.tscKAndA.length ||
+    !data.tscToUnique.some((r) => r.tsc_code && r.parent_skill_title) ||
+    !data.uniqueSkillsList.some((r) => r.parent_skill_title)
+  ) {
+    throw new Error(
+      'Select the framework, skill mapping and unique skills workbooks together. A required sheet or column is missing.',
+    );
   }
-
-  const sheet = workbook.Sheets[sheetName];
-  return XLSX.utils.sheet_to_json(sheet, { defval: null }) as RawRow[];
+  return data;
 }
 
-function detectWorkbookKind(sheetNames: string[]): WorkbookKind | null {
-  const sheets = new Set(sheetNames);
+function detectWorkbookKind(names: string[]): WorkbookKind | null {
+  const sheets = new Set(names);
 
-  if (sheets.has('Job Role_Description') && sheets.has('Job Role_TCS_CCS')) {
+  if (sheets.has('Job Role_Description') && sheetNames.jobRoleTcsCcs.some((n) => sheets.has(n))) {
     return 'framework';
   }
 
-  if (sheets.has('TSC to Unique Skill Mapping')) {
+  if (sheetNames.tscToUnique.some((n) => sheets.has(n))) {
     return 'tscMap';
   }
 
@@ -84,7 +104,7 @@ export async function loadPreloadedDataset(url = 'data/skills-framework-data.jso
 }
 
 export async function loadPreloadedDatasetMetadata(
-  url = 'data/skills-framework-data.meta.json',
+  url = import.meta.env.BASE_URL + 'data/skills-framework-data.meta.json',
 ): Promise<PreloadedDatasetMetadata | null> {
   const response = await fetch(url);
 
@@ -103,6 +123,7 @@ export async function loadPreloadedDatasetMetadata(
 }
 
 export async function parseWorkbookFiles(files: File[]): Promise<DatasetRawData> {
+  const XLSX = await import('xlsx');
   const partial: Partial<Record<WorkbookKind, XLSX.WorkBook>> = {};
 
   for (const file of files) {
@@ -115,14 +136,7 @@ export async function parseWorkbookFiles(files: File[]): Promise<DatasetRawData>
     }
   }
 
-  return {
-    jobRoleDescriptions: partial.framework ? sheetToJsonIfExists(partial.framework, 'Job Role_Description') : [],
-    jobRoleTcsCcs: partial.framework ? sheetToJsonIfExists(partial.framework, 'Job Role_TCS_CCS') : [],
-    tscKAndA: partial.framework ? sheetToJsonIfExists(partial.framework, 'TSC_CCS_K&A') : [],
-    jobRoleCwfKt: partial.framework ? sheetToJsonIfExists(partial.framework, 'Job Role_CWF_KT') : [],
-    tscToUnique: partial.tscMap ? sheetToJsonIfExists(partial.tscMap, 'TSC to Unique Skill Mapping') : [],
-    uniqueSkillsList: partial.unique ? sheetToJsonIfExists(partial.unique, 'Unique Skills List') : [],
-  };
+  return extractWorkbooks(XLSX, partial);
 }
 
 function normalizeRoleCwf(rows: RawRow[]): Record<string, CriticalWorkFunction[]> {
@@ -267,8 +281,7 @@ export function createNormalizedDataset(rawData: DatasetRawData | null): Normali
     }
   }
 
-  const tscMappingByCodeProf: Record<string, RawRow> = {};
-  const tscMappingByCode: Record<string, RawRow> = {};
+  const tscMappingsByCodeProf: Record<string, RawRow[]> = {};
   for (const row of data.tscToUnique) {
     const code = safeStr(row.tsc_code);
     const proficiency = safeStr(row.proficiency_level);
@@ -276,16 +289,10 @@ export function createNormalizedDataset(rawData: DatasetRawData | null): Normali
       continue;
     }
 
-    if (proficiency) {
-      const key = `${code}|${proficiency}`;
-      if (!tscMappingByCodeProf[key]) {
-        tscMappingByCodeProf[key] = row;
-      }
-    }
-
-    if (!tscMappingByCode[code]) {
-      tscMappingByCode[code] = row;
-    }
+    const title = safeStr(row.parent_skill_title);
+    if (!proficiency || !title || title === 'No mapping') continue;
+    const entries = (tscMappingsByCodeProf[`${code}|${proficiency}`] ??= []);
+    if (!entries.some((r) => safeStr(r.parent_skill_title) === title)) entries.push(row);
   }
 
   return {
@@ -294,8 +301,7 @@ export function createNormalizedDataset(rawData: DatasetRawData | null): Normali
     roleByKey,
     sectors,
     tscInfoByCode,
-    tscMappingByCodeProf,
-    tscMappingByCode,
+    tscMappingsByCodeProf,
     uniqueSkillByTitle,
     kAndAByCodeProf,
     roleCwfByKey: normalizeRoleCwf(data.jobRoleCwfKt),
@@ -335,7 +341,9 @@ export function buildWorkbookStatus(files: File[]): Record<WorkbookKind, { loade
   return status;
 }
 
-export function deriveWorkbookStatusFromRawData(data: DatasetRawData | null): Record<WorkbookKind, { loaded: boolean; filename: string }> {
+export function deriveWorkbookStatusFromRawData(
+  data: DatasetRawData | null,
+): Record<WorkbookKind, { loaded: boolean; filename: string }> {
   if (!data) {
     return {
       framework: { loaded: false, filename: '' },

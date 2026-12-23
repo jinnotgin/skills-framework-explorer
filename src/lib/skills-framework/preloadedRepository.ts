@@ -1,12 +1,12 @@
 import Dexie, { type Table } from 'dexie';
 
-import { buildAnalysis, buildSkillsIndex, compareSkillEntries } from './analysis';
-import { createNormalizedDataset, loadPreloadedDataset, loadPreloadedDatasetMetadata } from './parser';
+import { compareSkillEntries } from './analysis';
+import { compareRoles, loadModels, type PreloadedReadModels } from './preloadedModels';
+import { loadPreloadedDatasetMetadata } from './parser';
 import type {
   DatasetMetaRecord,
   DatasetMetaSnapshot,
   DatasetSyncState,
-  NormalizedDataset,
   PreloadedDatasetMetadata,
   PreloadedDataSource,
   RoleAnalysisRecord,
@@ -18,7 +18,7 @@ import type {
 } from './types';
 
 export const PRELOADED_DB_NAME = 'sfe_data';
-export const PRELOADED_SCHEMA_VERSION = 3;
+export const PRELOADED_SCHEMA_VERSION = 4;
 export const PRELOADED_STORE_PREFIX = 'sfe';
 
 const APP_NAME = 'skills-framework-explorer';
@@ -32,26 +32,12 @@ const STORES = {
   skillIndex: `${PRELOADED_STORE_PREFIX}_skill_index`,
 } as const;
 
-interface PreloadedReadModels {
-  generatedAt: string;
-  roles: RoleCatalogRecord[];
-  roleCwf: RoleCwfRecord[];
-  roleAnalysis: RoleAnalysisRecord[];
-  skillIndex: SkillIndexRecord[];
-}
-
 interface FallbackCache {
   meta: DatasetMetaSnapshot;
   roles: RoleCatalogRecord[];
   roleAnalysesByKey: Map<RoleKey, RoleAnalysisRecord>;
   skillIndex: SkillIndexRecord[];
   skillIndexByKey: Map<string, SkillIndexRecord>;
-}
-
-interface RoleSortFields {
-  role: string;
-  sector: string;
-  track: string;
 }
 
 class PreloadedDatasetDatabase extends Dexie {
@@ -79,10 +65,6 @@ class PreloadedDatasetDatabase extends Dexie {
   }
 }
 
-function compareRoles(left: RoleSortFields, right: RoleSortFields): number {
-  return left.sector.localeCompare(right.sector) || left.role.localeCompare(right.role) || left.track.localeCompare(right.track);
-}
-
 function toRoleSummary(record: RoleCatalogRecord): RoleSummary {
   return {
     key: record.roleKey,
@@ -94,62 +76,25 @@ function toRoleSummary(record: RoleCatalogRecord): RoleSummary {
   };
 }
 
-function createRoleCatalogRecord(role: RoleSummary): RoleCatalogRecord {
-  return {
-    roleKey: role.key,
-    role: role.role,
-    sector: role.sector,
-    track: role.track,
-    description: role.description,
-    performance: role.performance,
-    searchText: `${role.role} ${role.sector} ${role.track}`.trim().toLowerCase(),
-  };
-}
-
-function buildPreloadedReadModels(dataset: NormalizedDataset): PreloadedReadModels {
-  const roleKeys = dataset.roles.map((role) => role.key);
-  const analysis = buildAnalysis(dataset, roleKeys);
-  const skillIndex = buildSkillsIndex(dataset, roleKeys);
-
-  if (!analysis || !skillIndex) {
-    throw new Error('Failed to build preloaded analysis models');
-  }
-
-  const roles = [...dataset.roles].sort(compareRoles).map(createRoleCatalogRecord);
-  const roleCwf = roles.map((role) => ({
-    roleKey: role.roleKey,
-    cwf: dataset.roleCwfByKey[role.roleKey] ?? [],
-  }));
-  const roleAnalysis = analysis.roleKeys.map((roleKey) => ({
-    roleKey,
-    ...analysis.roles[roleKey],
-  }));
-  const skillIndexRecords = skillIndex.uniqueSkillKeys.map((skillKey) => skillIndex.uniqueSkills[skillKey]);
-
-  return {
-    generatedAt: dataset.generatedAt || '',
-    roles,
-    roleCwf,
-    roleAnalysis,
-    skillIndex: skillIndexRecords,
-  };
-}
-
 async function loadDatasetForRebuild(metadata: PreloadedDatasetMetadata | null): Promise<PreloadedReadModels> {
-  const rawData = await loadPreloadedDataset();
-  if (!rawData) {
-    throw new Error('Failed to load bundled dataset');
-  }
+  const url = import.meta.env.BASE_URL + 'data/skills-framework-data.json.zip';
+  if (typeof Worker === 'undefined') return loadModels(metadata, url);
 
-  const dataset = createNormalizedDataset({
-    ...rawData,
-    generatedAt: rawData.generatedAt || metadata?.generatedAt || '',
-  });
-  if (!dataset) {
-    throw new Error('Failed to parse bundled dataset');
+  try {
+    const worker = new Worker(new URL('./preloadWorker.ts', import.meta.url), { type: 'module' });
+    try {
+      return await new Promise<PreloadedReadModels>((resolve, reject) => {
+        worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data.models);
+        worker.onerror = reject;
+        worker.onmessageerror = reject;
+        worker.postMessage({ metadata, url });
+      });
+    } finally {
+      worker.terminate();
+    }
+  } catch {
+    return loadModels(metadata, url);
   }
-
-  return buildPreloadedReadModels(dataset);
 }
 
 function createDatasetMetaRecord(generatedAt: string): DatasetMetaRecord {

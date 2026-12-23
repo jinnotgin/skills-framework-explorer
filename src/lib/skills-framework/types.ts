@@ -3,7 +3,7 @@ export type RoleKey = string;
 export type SkillKey = string;
 export type WorkbookKind = 'framework' | 'tscMap' | 'unique';
 export type ImportMode = 'none' | 'preloaded' | 'upload';
-export type CompareFilter = 'all' | 'shared' | 'diff' | 'role1' | 'role2';
+export type CompareFilter = 'all' | 'shared' | 'diff' | 'role1' | 'role2' | 'equal' | 'levels' | 'higher' | 'lower';
 export type DetailKind = 'role-skill' | 'compare-skill' | 'skill-centric';
 export type PreloadedDataSource = 'indexeddb' | 'fallback-memory';
 export type DatasetSyncState = 'idle' | 'checking' | 'downloading' | 'rebuilding' | 'ready' | 'error';
@@ -62,6 +62,7 @@ export interface SkillTsc {
   abilityItems: string[];
   category: string;
   parentSkillTitle: string;
+  mappingOnly?: boolean;
   skillType: string;
   isEmerging: boolean;
   isCasl: boolean;
@@ -152,8 +153,7 @@ export interface NormalizedDataset extends DatasetRawData {
   roleByKey: Record<RoleKey, RoleSummary>;
   sectors: string[];
   tscInfoByCode: Record<string, TscInfoEntry>;
-  tscMappingByCodeProf: Record<string, RawRow>;
-  tscMappingByCode: Record<string, RawRow>;
+  tscMappingsByCodeProf: Record<string, RawRow[]>;
   uniqueSkillByTitle: Record<string, RawRow>;
   kAndAByCodeProf: Record<string, KAndAEntry>;
   roleCwfByKey: Record<RoleKey, CriticalWorkFunction[]>;

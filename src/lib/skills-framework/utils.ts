@@ -34,8 +34,8 @@ export function parseRoleKey(key: RoleKey): { sector: string; track: string; rol
   };
 }
 
-export function formatRoleLabel(role: Pick<RoleSummary, 'role' | 'track'>): string {
-  return role.track ? `${role.role} · ${role.track}` : role.role;
+export function formatRoleLabel(role: Pick<RoleSummary, 'role' | 'track' | 'sector'>): string {
+  return [role.role, role.track, role.sector].filter(Boolean).join(' · ');
 }
 
 export function isGenericSkillType(type: string): boolean {
@@ -81,7 +81,7 @@ export function getLevelSortValue(level: string): number | null {
 }
 
 export function sortLevels(levels: Iterable<string>): string[] {
-  return Array.from(levels).sort((left, right) => {
+  return Array.from(new Set(levels)).sort((left, right) => {
     const leftOrder = getLevelSortValue(left);
     const rightOrder = getLevelSortValue(right);
     const leftKnown = leftOrder !== null;

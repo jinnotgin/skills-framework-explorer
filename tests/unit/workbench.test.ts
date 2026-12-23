@@ -1,0 +1,104 @@
+import { normalizeWorkbookRows } from '../../src/lib/skills-framework/workbookSchema';
+import { describe, expect, it } from 'vitest';
+import { buildAnalysis, buildCompareRows } from '../../src/lib/skills-framework/analysis';
+import { createNormalizedDataset } from '../../src/lib/skills-framework/parser';
+import { delimited, requirements } from '../../src/lib/skills-framework/report';
+import { incomplete, matchesComparison, matchesSkill } from '../../src/lib/skills-framework/workbench';
+import { formatRoleLabel, sortLevels } from '../../src/lib/skills-framework/utils';
+
+const roles = ['A', 'B', 'C', 'D', 'E'].map((Sector) => ({ Sector, Track: 'Production', 'Job Role': 'Production Manager' }));
+const data = createNormalizedDataset({
+  jobRoleDescriptions: roles,
+  jobRoleTcsCcs: [['4'], ['3', '4'], ['3'], [], ['5']].flatMap((levels, i) =>
+    levels.map((level) => ({ ...roles[i], 'TSC_CCS Code': 'ABC', 'Proficiency Level': level, 'TSC_CCS Type': 'TSC' })),
+  ),
+  tscToUnique: ['3', '4'].map((proficiency_level) => ({ tsc_code: 'ABC', proficiency_level, parent_skill_title: 'Advocacy' })),
+  tscKAndA: [],
+  uniqueSkillsList: [],
+  jobRoleCwfKt: [],
+})!;
+const keys = data.roles.map((role) => role.key);
+const results = buildAnalysis(data, keys)!;
+const compare = (a: number, b: number) => buildCompareRows(results, keys[a], keys[b])[0];
+
+describe('workbench accuracy', () => {
+  it('keeps differences at a shared maximum', () => {
+    const row = compare(0, 1);
+    expect(matchesComparison(row, 'diff')).toBe(true);
+    expect(matchesComparison(row, 'levels')).toBe(true);
+    expect(matchesComparison(row, 'higher')).toBe(false);
+    expect(matchesComparison(row, 'equal')).toBe(false);
+  });
+  it('separates directional differences, equality and missing requirements', () => {
+    expect(matchesComparison(compare(0, 2), 'higher')).toBe(true);
+    expect(matchesComparison(compare(2, 0), 'lower')).toBe(true);
+    expect(matchesComparison(compare(2, 2), 'equal')).toBe(true);
+    expect(matchesComparison(compare(0, 3), 'role1')).toBe(true);
+    expect(matchesComparison(compare(3, 0), 'levels')).toBe(false);
+  });
+  it('does not infer a missing level from another assignment with the same code', () => {
+    expect(incomplete(results.roles[keys[3]])).toBe(true);
+    expect(incomplete(results.roles[keys[4]])).toBe(true);
+    expect(results.roles[keys[4]].uniqueSkills).toHaveLength(0);
+    expect(incomplete(results.roles[keys[0]])).toBe(false);
+  });
+  it('distinguishes sectors and de-duplicates shared inspector levels', () => {
+    expect(new Set(data.roles.map(formatRoleLabel)).size).toBe(5);
+    expect(sortLevels(['4', '3', '4'])).toEqual(['3', '4']);
+  });
+  it('searches and exports the underlying requirements', () => {
+    const skills = results.roles[keys[1]].uniqueSkills;
+    expect(matchesSkill(skills[0], 'abc')).toBe(true);
+    expect(
+      requirements(skills)
+        .slice(1)
+        .map((r) => r[5]),
+    ).toEqual(['3', '4']);
+  });
+  it('quotes CSV and protects spreadsheet cells from formula interpretation', () => {
+    expect(delimited([['A,"B"', '=X']], ',')).toBe('"A,""B""","\'=X"');
+    expect(delimited([['A\nB', 'C']], '\t')).toBe('A B\tC');
+  });
+});
+
+describe('quarterly release schema', () => {
+  it('retains multiple current parents without counting the same requirement twice', () => {
+    const normalized = normalizeWorkbookRows({
+      ...data,
+      jobRoleDescriptions: [roles[0]],
+      jobRoleTcsCcs: [data.jobRoleTcsCcs[0]],
+      uniqueSkillsList: [{ skill_title: 'First', skill_description: 'Current description', 'CASL Skills': true }],
+      tscToUnique: ['First', 'Second', 'First', 'No mapping'].map((title) => ({
+        skills_framework_skill_code: 'ABC',
+        skills_framework_skill_pl: '4',
+        'Unique skill_updated_skill_title': title,
+        'Unique skill_previous_skill_title': 'Old',
+      })),
+    });
+    const result = buildAnalysis(createNormalizedDataset(normalized), [keys[0]])!;
+    expect(result.totalTscs).toBe(1);
+    const skills = result.roles[keys[0]].uniqueSkills;
+    expect(skills.map((s) => s.title)).toEqual(['First', 'Second']);
+    expect(skills[0].isCasl).toBe(true);
+    expect(skills[0].description).toBe('Current description');
+    expect(skills[1].subtitle).toContain('Mapping only');
+  });
+
+  it('keeps explicit unmapped requirements visible without manufacturing a parent', () => {
+    const raw = normalizeWorkbookRows({
+      ...data,
+      tscToUnique: [
+        {
+          skills_framework_skill_code: 'ABC',
+          skills_framework_skill_pl: '4',
+          'Unique skill_updated_skill_title': 'No mapping',
+          'Unique skill_previous_skill_title': 'Old',
+        },
+      ],
+    });
+    const result = buildAnalysis(createNormalizedDataset(raw), [keys[0]])!;
+    expect(result.totalTscs).toBe(1);
+    expect(result.totalUniqueSkills).toBe(0);
+    expect(incomplete(result.roles[keys[0]])).toBe(true);
+  });
+});

@@ -46,8 +46,8 @@ The app supports two client-side data paths:
 - Preloaded zip asset at `data/skills-framework-data.json.zip`
 - Preloaded metadata asset at `data/skills-framework-data.meta.json`
 - Manual upload of the official SkillsFuture XLSX workbooks:
-  - Skills Framework Dataset workbook with `Job Role_Description`, `Job Role_TCS_CCS`, `TSC_CCS_K&A`
-  - TSC to Unique Skill Mapping workbook with `TSC to Unique Skill Mapping`
+  - Skills Framework Dataset workbook with `Job Role_Description`, `Job Role_TSC_CCS` (previously `Job Role_TCS_CCS`), `TSC_CCS_K&A`
+  - TSC to Unique Skill Mapping workbook with `data` (previously `TSC to Unique Skill Mapping`)
   - Unique Skills List workbook with `Unique Skills List`
 
 
@@ -69,6 +69,14 @@ The app supports two client-side data paths:
 Run `node scripts/refresh-data.mjs --check` to validate the archive and list unavailable roles.
 Run `node scripts/refresh-data.mjs framework.xlsx mapping.xlsx skills.xlsx` with all three official workbooks to prepare a local update. Review the manifest and `docs/data-changes.json`. A level change appears as one removed and one added assignment.
 
-The weekly Monday 07:17 Singapore check also supports manual dispatch. Set the repository Actions variable `SKILLS_WORKBOOK_URLS` to a JSON array of three public HTTPS workbook URLs from the publisher. Without it the job attempts discovery of three direct government XLSX links on the [Jobs-Skills Portal](https://jobsandskills.skillsfuture.gov.sg/skills-frameworks). Portal access and link format are unconfirmed. A blocked or ambiguous listing fails the job. Enable GitHub Actions PR creation to allow the separate proposal job on main. Only reviewed changes merged into main enter the existing Pages deployment.
+On Node 24, run `node scripts/refresh-data.mjs` to fetch the three public workbook links from the [Jobs-Skills Portal](https://jobsandskills.swda.gov.sg/skills-frameworks). The 23 December 2026 import used the Q3 2026 framework, September 2026 unique skills and June 2026 mapping. The manifest date records ingestion. It is not a publisher release date.
+
+The scheduled workflow checks each Monday at 07:17 Singapore time and supports manual dispatch. It uses the three official download URLs by default. If the publisher moves them, override `SKILLS_WORKBOOK_URLS` with a JSON array of three public HTTPS URLs. Enable PR creation by GitHub Actions in repository settings. Only reviewed changes merged into main enter the existing Pages deployment.
+
+For each assignment, match code and proficiency exactly. Preserve all distinct updated titles, counting the assignment once. Prefer the unique skills master for descriptions and flags. Mark titles absent from that master as mapping only. Never substitute previous titles or treat “No mapping” as a skill. New unresolved joins and newly empty roles fail validation. Investigate the affected keys against the workbook before editing `scripts/known-data-issues.json`. Remove resolved exceptions when reviewing each release.
+
+## Workbench
+
+Use / to focus role search and Escape to close the active panel. Select roles for immediate analysis, then switch between Roles, Skills, Compare and Matrix. With no selection the Skills view searches the complete index. Matrix exports include all matching rows and roles across pages. Saved workspaces stay in local browser storage and reference role keys, so load the same source before restoring. Workbooks are processed on the device.
 
 See the [audit transcript](docs/reference/original-audit.md) and [delivery plan](docs/enterprise-workbench.md).
