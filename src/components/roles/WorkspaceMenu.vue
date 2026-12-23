@@ -31,7 +31,8 @@ import { useDatasetStore } from '../../stores/dataset';
 import { useExplorerStore } from '../../stores/explorer';
 
 type Workspace = {
-  matrix: typeof store.matrix;
+  /** Workspaces saved while the matrix was its own page also hold its coverage filter. */
+  matrix: typeof store.matrix & { scope?: string };
   name: string;
   keys: string[];
   /** Saved before several sectors could be chosen. */
@@ -47,9 +48,10 @@ type Workspace = {
   matrixSearch?: string;
   path: string;
   active: string | null;
-  pair: typeof store.compareSelection;
+  focus?: string[];
+  /** Saved before more than two roles could be compared. */
+  pair?: { role1: string | null; role2: string | null };
   filter: CompareFilter;
-  descriptions: boolean;
 };
 
 const store = useExplorerStore();
@@ -98,9 +100,8 @@ function save() {
       matrixSearch: store.matrixSearchQuery,
       path: route.path,
       active: store.activeRoleKey,
-      pair: { ...store.compareSelection },
+      focus: [...store.compareFocus],
       filter: store.compareFilter,
-      descriptions: store.compareShowDescriptions,
     },
     ...saved.value.filter((w) => w.name !== name),
   ]);
@@ -113,7 +114,9 @@ async function restore(w: Workspace) {
   message.value = keys.length === w.keys.length ? '' : 'Some roles are unavailable in this dataset.';
   if (!keys.length) return;
   if (!message.value) close();
-  if (route.path !== w.path) await router.push(w.path);
+  const wasMatrix = w.path === '/matrix';
+  const path = wasMatrix ? '/compare' : w.path;
+  if (route.path !== path) await router.push(path);
   await nextTick();
   store.closeRole();
   store.sectorFilters = (w.sectors ?? [w.sector ?? '']).filter((sector) => data.sectors.includes(sector));
@@ -121,13 +124,14 @@ async function restore(w: Workspace) {
   store.trackFilters = (w.tracks ?? [w.track ?? '']).filter((track) => data.roles.some((role) => role.track === track));
   store.setRoleSearchQuery(w.query);
   store.setSkillSearchQuery(w.skill);
-  store.matrixSearchQuery = w.matrixSearch ?? (w.path === '/matrix' ? w.skill : '');
-  Object.assign(store.matrix, w.matrix);
-  store.setCompareFilter(w.filter);
-  store.setCompareShowDescriptions(w.descriptions);
+  store.matrixSearchQuery = w.matrixSearch ?? (wasMatrix ? w.skill : '');
+  const { scope, ...table } = w.matrix;
+  Object.assign(store.matrix, table);
   await store.selectRoles(data.dataset, keys);
   store.skillScope = w.skillScope ?? 'selected';
-  store.setCompareSelection(w.pair.role1, w.pair.role2);
+  store.setCompareFocus(w.focus ?? (wasMatrix || !w.pair ? [] : [w.pair.role1 ?? '', w.pair.role2 ?? '']));
+  const coverage = scope === 'All available roles' ? 'shared' : scope === 'Partial coverage' ? 'partial' : 'all';
+  store.setCompareFilter(wasMatrix ? coverage : w.filter);
   if (w.path === '/roles' && w.active && data.roleByKey[w.active]) await store.openRole(data.dataset, w.active);
 }
 

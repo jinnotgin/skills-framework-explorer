@@ -5,14 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { createNormalizedDataset } from '../../src/lib/skills-framework/parser';
 import RoleView from '../../src/components/results/RoleView.vue';
 import CompareView from '../../src/components/results/CompareView.vue';
-import MatrixView from '../../src/components/results/MatrixView.vue';
 import SkillView from '../../src/components/results/SkillView.vue';
 import DetailPanel from '../../src/components/detail/DetailPanel.vue';
 import { useDatasetStore } from '../../src/stores/dataset';
 import { useExplorerStore } from '../../src/stores/explorer';
 
-async function setup(count = 1, page: 'roles' | 'skills' | 'compare' | 'matrix' = 'skills') {
-  const Results = { roles: RoleView, skills: SkillView, compare: CompareView, matrix: MatrixView }[page];
+async function setup(count = 1, page: 'roles' | 'skills' | 'compare' = 'skills') {
+  const Results = { roles: RoleView, skills: SkillView, compare: CompareView }[page];
   const pinia = createPinia();
   const store = useExplorerStore(pinia);
   const router = createRouter({
@@ -80,9 +79,9 @@ describe('skill index and reader', () => {
     expect(view.get('.reader').text()).toContain('Required by 2 roles');
     view.unmount();
   });
-  it.each(['roles', 'compare', 'matrix'] as const)('retains %s reader context and restores focus', async page => {
-    const { view, store } = await setup(2, page);
-    const selector = page === 'matrix' ? '.matrix-levels' : '[data-reader-key]';
+  it.each(['roles', 'compare', 'compare cell'] as const)('retains %s reader context and restores focus', async page => {
+    const { view, store } = await setup(2, page === 'roles' ? 'roles' : 'compare');
+    const selector = page === 'compare cell' ? '.matrix-levels' : '[data-reader-key]';
     await view.get(selector).trigger('click');
     const before = store.detail;
     expect(before.open).toBe(true);
@@ -94,6 +93,17 @@ describe('skill index and reader', () => {
     await view.get('[aria-label="Close details"]').trigger('click');
     await flushPromises();
     expect(document.activeElement?.getAttribute('data-reader-key')).toBe(key);
+    view.unmount();
+  });
+  it('shows every compared role in the reader and narrows to one on request', async () => {
+    const { view, store } = await setup(2, 'compare');
+    await view.get('tbody tr').trigger('click');
+    const columns = () => view.findAll('.reader .columns button');
+    expect(columns().map((el) => el.text())).toEqual(['DesignerBusiness · DesignLevel 3', 'Product ManagerBusiness · DesignLevel 3']);
+    await columns()[1].trigger('click');
+    expect(store.detail.roleKey).toBe(store.analyzedRoleKeys[1]);
+    await columns()[1].trigger('click');
+    expect(store.detail.roleKey).toBeNull();
     view.unmount();
   });
 });

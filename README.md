@@ -35,7 +35,7 @@ npm test
 
 - Explore job roles by sector and track, with several of each at once
 - Analyse selected roles into a role-centric skills view
-- Compare two analysed roles side by side
+- Compare two or more roles side by side, filter by what differs and focus on some of them
 - Browse the same results from a skill-centric view
 - Inspect proficiency levels, knowledge, abilities, related TSCs, and critical work functions
 
@@ -77,6 +77,6 @@ For each assignment, match code and proficiency exactly. Preserve all distinct u
 
 ## Workbench
 
-Roles is a full-page finder: search, tick any number of sectors, and tick roles to select them. Open a role to read its profile, which does not change the selection. The selected roles stay in a bar on every page, where Add roles opens the same finder. Skills shows the selected roles or all skills, which can be narrowed to several sectors. Use / to focus the search on the current page and Escape to close the skill reader. Matrix exports include all matching rows and roles across pages. Saved workspaces stay in local browser storage and reference role keys, so load the same source before restoring. Workbooks are processed on the device.
+Roles is a full-page finder: search, tick any number of sectors, and tick roles to select them. Open a role to read its profile, which does not change the selection. The selected roles stay in a bar on every page, where Add roles opens the same finder. Skills shows the selected roles or all skills, which can be narrowed to several sectors. Use / to focus the search on the current page and Escape to close the skill reader. Compare puts each selected role in its own column, with filters for what differs or matches and a focus list for looking at a few of them; its exports include every matching row and compared role across pages. Links to the former matrix page open Compare. Saved workspaces stay in local browser storage and reference role keys, so load the same source before restoring. Workbooks are processed on the device.
 
 See the [audit transcript](docs/reference/original-audit.md) and [delivery plan](docs/enterprise-workbench.md).

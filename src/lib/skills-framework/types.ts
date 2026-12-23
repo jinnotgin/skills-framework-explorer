@@ -3,8 +3,10 @@ export type RoleKey = string;
 export type SkillKey = string;
 export type WorkbookKind = 'framework' | 'tscMap' | 'unique';
 export type ImportMode = 'none' | 'preloaded' | 'upload';
-export type CompareFilter = 'all' | 'shared' | 'diff' | 'role1' | 'role2' | 'equal' | 'levels' | 'higher' | 'lower';
-export type DetailKind = 'role-skill' | 'compare-skill' | 'skill-centric';
+export type CompareFilter = 'all' | 'diff' | 'equal' | 'shared' | 'partial' | 'levels' | PairFilter;
+/** Only meaningful between two roles. */
+export type PairFilter = 'higher' | 'lower' | 'role1' | 'role2';
+export type DetailKind = 'role-skill' | 'skill-centric';
 export type PreloadedDataSource = 'indexeddb' | 'fallback-memory';
 export type DatasetSyncState = 'idle' | 'checking' | 'downloading' | 'rebuilding' | 'ready' | 'error';
 
@@ -165,19 +167,7 @@ export interface DetailState {
   skillKey: SkillKey;
   skillTitle: string;
   roleKey: RoleKey | null;
-  role1Key: RoleKey | null;
-  role2Key: RoleKey | null;
   focusedRoleKey: RoleKey | null;
-}
-
-export interface CompareSkillRow {
-  skillKey: SkillKey;
-  title: string;
-  subtitle: string;
-  skill1: UniqueSkillAnalysis | null;
-  skill2: UniqueSkillAnalysis | null;
-  prof1: number[];
-  prof2: number[];
 }
 
 export interface DatasetMetaRecord {

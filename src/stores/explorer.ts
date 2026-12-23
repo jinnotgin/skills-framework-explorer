@@ -2,6 +2,7 @@ import { markRaw } from 'vue';
 import { defineStore } from 'pinia';
 
 import { buildAnalysis, buildAnalysisFromRoleAnalyses } from '../lib/skills-framework/analysis';
+import { PAIR_FILTERS } from '../lib/skills-framework/workbench';
 import { preloadedDatasetRepository } from '../lib/skills-framework/preloadedRepository';
 import type { AnalysisResults, CompareFilter, DetailState, NormalizedDataset, RoleKey, SkillKey } from '../lib/skills-framework/types';
 
@@ -16,7 +17,7 @@ interface ExplorerState {
   analysisResults: AnalysisResults | null;
   isAnalysisLoading: boolean;
   roleSearchQuery: string;
-  matrix: { width: number; compact: boolean; reverse: boolean; scope: string };
+  matrix: { width: number; compact: boolean; reverse: boolean };
   trackFilters: string[];
   sectorFilters: string[];
   skillSectors: string[];
@@ -24,11 +25,8 @@ interface ExplorerState {
   skillSearchQuery: string;
   matrixSearchQuery: string;
   compareFilter: CompareFilter;
-  compareShowDescriptions: boolean;
-  compareSelection: {
-    role1: RoleKey | null;
-    role2: RoleKey | null;
-  };
+  /** The compared columns, when they are only some of the selected roles. Empty shows them all. */
+  compareFocus: RoleKey[];
   detail: DetailState;
   analysisRequestId: number;
 }
@@ -40,8 +38,6 @@ function emptyDetailState(): DetailState {
     skillKey: '',
     skillTitle: '',
     roleKey: null,
-    role1Key: null,
-    role2Key: null,
     focusedRoleKey: null,
   };
 }
@@ -57,7 +53,7 @@ export const useExplorerStore = defineStore('explorer', {
     analysisResults: null,
     isAnalysisLoading: false,
     roleSearchQuery: '',
-    matrix: { width: 150, compact: true, reverse: false, scope: 'All variants' },
+    matrix: { width: 150, compact: true, reverse: false },
     trackFilters: [],
     sectorFilters: [],
     skillSectors: [],
@@ -65,11 +61,7 @@ export const useExplorerStore = defineStore('explorer', {
     skillSearchQuery: '',
     matrixSearchQuery: '',
     compareFilter: 'all',
-    compareShowDescriptions: false,
-    compareSelection: {
-      role1: null,
-      role2: null,
-    },
+    compareFocus: [],
     detail: emptyDetailState(),
     analysisRequestId: 0,
   }),
@@ -79,6 +71,13 @@ export const useExplorerStore = defineStore('explorer', {
     /** The Skills page lists the whole framework instead of the selected roles. */
     browsingAllSkills: (state) => !state.selectedRoleKeys.length || state.skillScope === 'all',
     hasAnalysis: (state) => Boolean(state.analysisResults),
+    /** The selected roles, or only the ones in focus. Skills, codes and statements then cover just those. */
+    compareResults(state): AnalysisResults | null {
+      const all = state.analysisResults;
+      if (!all || !state.compareFocus.length) return all;
+      const results = buildAnalysisFromRoleAnalyses(state.compareFocus.map((roleKey) => ({ roleKey, ...all.roles[roleKey] })));
+      return results && markRaw(results);
+    },
   },
   actions: {
     resetForDatasetChange() {
@@ -90,14 +89,13 @@ export const useExplorerStore = defineStore('explorer', {
       this.skillScope = 'selected';
       this.trackFilters = [];
       this.compareFilter = 'all';
-      this.matrix.scope = 'All variants';
       this.selectedRoleKeys = [];
       this.analyzedRoleKeys = [];
       this.closeRole();
       this.analysisResults = null;
       this.isAnalysisLoading = false;
       this.analysisRequestId += 1;
-      this.compareSelection = { role1: null, role2: null };
+      this.compareFocus = [];
       this.closeDetail();
     },
     /** Every change to the selected roles goes through here, so each page updates at once. */
@@ -119,16 +117,14 @@ export const useExplorerStore = defineStore('explorer', {
       this.skillSearchQuery = value;
     },
     setCompareFilter(value: CompareFilter) {
-      this.compareFilter = value;
+      const columns = this.compareFocus.length || (this.analysisResults?.roleKeys.length ?? 0);
+      this.compareFilter = PAIR_FILTERS.includes(value) && columns !== 2 ? 'all' : value;
     },
-    setCompareShowDescriptions(value: boolean) {
-      this.compareShowDescriptions = value;
-    },
-    setCompareSelection(role1: RoleKey | null, role2: RoleKey | null) {
-      this.compareSelection = { role1, role2 };
-      if (this.analysisResults) {
-        this.ensureCompareSelection();
-      }
+    setCompareFocus(roleKeys: RoleKey[]) {
+      const all = this.analysisResults?.roleKeys ?? [];
+      const next = [...new Set(roleKeys)].filter((key) => all.includes(key));
+      this.compareFocus = next.join('\n') === all.join('\n') ? [] : next;
+      this.setCompareFilter(this.compareFilter);
     },
     async runAnalysis(dataset: NormalizedDataset | null = null, roleKeys?: RoleKey[]) {
       const nextKeys = roleKeys ?? this.selectedRoleKeys;
@@ -150,7 +146,8 @@ export const useExplorerStore = defineStore('explorer', {
         }
 
         this.analysisResults = nextResults ? markRaw(nextResults) : null;
-        this.ensureCompareSelection();
+        const focus = this.compareFocus.filter((key) => nextResults?.roles[key]);
+        this.setCompareFocus(focus.length > 1 ? focus : []);
         // The reader on an open role profile does not depend on the selection.
         if (!this.activeRoleKey || this.detail.roleKey !== this.activeRoleKey) this.closeDetail();
       } finally {
@@ -185,26 +182,6 @@ export const useExplorerStore = defineStore('explorer', {
       this.profileResults = null;
       this.profileLoading = false;
     },
-    ensureCompareSelection() {
-      const roleKeys = this.analysisResults?.roleKeys ?? [];
-      if (roleKeys.length === 0) {
-        this.compareSelection = { role1: null, role2: null };
-        return;
-      }
-
-      let role1 = this.compareSelection.role1;
-      let role2 = this.compareSelection.role2;
-
-      if (!role1 || !roleKeys.includes(role1)) {
-        role1 = roleKeys[0] ?? null;
-      }
-
-      if (!role2 || !roleKeys.includes(role2) || role1 === role2) {
-        role2 = roleKeys.find((key) => key !== role1) ?? null;
-      }
-
-      this.compareSelection = { role1, role2 };
-    },
     openRoleSkillDetail(skillKey: SkillKey, skillTitle: string, roleKey: RoleKey) {
       this.detail = {
         open: true,
@@ -212,20 +189,6 @@ export const useExplorerStore = defineStore('explorer', {
         skillKey,
         skillTitle,
         roleKey,
-        role1Key: null,
-        role2Key: null,
-        focusedRoleKey: null,
-      };
-    },
-    openCompareSkillDetail(skillKey: SkillKey, skillTitle: string, role1Key: RoleKey, role2Key: RoleKey) {
-      this.detail = {
-        open: true,
-        kind: 'compare-skill',
-        skillKey,
-        skillTitle,
-        roleKey: null,
-        role1Key,
-        role2Key,
         focusedRoleKey: null,
       };
     },
@@ -236,8 +199,6 @@ export const useExplorerStore = defineStore('explorer', {
         skillKey,
         skillTitle,
         roleKey: null,
-        role1Key: null,
-        role2Key: null,
         focusedRoleKey,
       };
     },

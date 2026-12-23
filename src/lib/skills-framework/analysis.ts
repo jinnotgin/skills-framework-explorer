@@ -1,7 +1,6 @@
 import { getLevelSortValue, hashString, makeRoleKey, safeStr, sortLevels, toBool } from './utils';
 import type {
   AnalysisResults,
-  CompareSkillRow,
   GlobalSkillAnalysis,
   NormalizedDataset,
   ProficiencyDetail,
@@ -738,63 +737,16 @@ export function buildSkillsIndex(dataset: NormalizedDataset | null, roleKeys?: R
   return buildAnalysis(dataset, effectiveRoleKeys);
 }
 
-export function comparisonSubtitle(left: UniqueSkillAnalysis | null, right: UniqueSkillAnalysis | null) {
-  if (!left || !right) return left?.subtitle ?? right?.subtitle ?? '';
-  return buildSkillSubtitle([...left.tscs, ...right.tscs], [...new Set([...left.combinedFamilies, ...right.combinedFamilies])]);
-}
-
-export function buildCompareRows(
-  results: AnalysisResults | null,
-  role1Key: RoleKey | null,
-  role2Key: RoleKey | null,
-): CompareSkillRow[] {
-  if (!results || !role1Key || !role2Key) {
-    return [];
-  }
-
-  const role1 = results.roles[role1Key];
-  const role2 = results.roles[role2Key];
-  if (!role1 || !role2) {
-    return [];
-  }
-
-  const skills1 = new Map(role1.uniqueSkills.map((skill) => [skill.skillKey, skill]));
-  const skills2 = new Map(role2.uniqueSkills.map((skill) => [skill.skillKey, skill]));
-  const skillKeys = Array.from(new Set([...skills1.keys(), ...skills2.keys()])).sort((leftKey, rightKey) => {
-    const left = skills1.get(leftKey) ?? skills2.get(leftKey)!;
-    const right = skills1.get(rightKey) ?? skills2.get(rightKey)!;
-    return compareSkillEntries(left, right);
-  });
-
-  const seenTitles = new Set<string>();
-  const distinctVariants = new Set<string>();
-  for (const key of skillKeys) {
-    const { title } = skills1.get(key) ?? skills2.get(key)!;
-    if (seenTitles.has(title)) distinctVariants.add(title);
-    seenTitles.add(title);
-  }
-
-  return skillKeys.map((skillKey) => {
-    const skill1 = skills1.get(skillKey) ?? null;
-    const skill2 = skills2.get(skillKey) ?? null;
-    const display = skill1 ?? skill2!;
-
-    return {
-      skillKey,
-      title: display.title,
-      subtitle: distinctVariants.has(display.title)
-        ? 'Variant · ' + buildSkillSubtitle([...(skill1?.tscs ?? []), ...(skill2?.tscs ?? [])], display.combinedFamilies, true)
-        : comparisonSubtitle(skill1, skill2),
-      skill1,
-      skill2,
-      prof1: skill1
-        ? skill1.proficiencyLevels.map((level) => getLevelSortValue(level)).filter((level): level is number => level !== null)
-        : [],
-      prof2: skill2
-        ? skill2.proficiencyLevels.map((level) => getLevelSortValue(level)).filter((level): level is number => level !== null)
-        : [],
-    };
-  });
+/** Subtitles for a list of skills. Variants that share a title there get the detail that tells them apart. */
+export function variantSubtitles(skills: GlobalSkillAnalysis[]) {
+  const titles = new Map<string, number>();
+  for (const { title } of skills) titles.set(title, (titles.get(title) ?? 0) + 1);
+  return new Map(
+    skills.map((skill) => [
+      skill.skillKey,
+      titles.get(skill.title)! > 1 ? 'Variant · ' + buildSkillSubtitle(skill.tscs, skill.combinedFamilies, true) : skill.subtitle,
+    ]),
+  );
 }
 
 export function buildAnalysisFromRoleAnalyses(roleAnalyses: RoleAnalysisRecord[]): AnalysisResults | null {

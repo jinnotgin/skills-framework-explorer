@@ -100,26 +100,22 @@ describe('explorer store', () => {
     setActivePinia(createPinia());
   });
 
-  it('keeps compare selections distinct after analysis', async () => {
-    const explorerStore = useExplorerStore();
-    const dataset = createNormalizedDataset(fixture);
-
-    explorerStore.setSelection([
-      'Technology|||Engineering|||Frontend Engineer',
-      'Technology|||Engineering|||Staff Frontend Engineer',
-    ]);
-    await explorerStore.runAnalysis(dataset);
-
-    expect(explorerStore.compareSelection.role1).toBe('Technology|||Engineering|||Frontend Engineer');
-    expect(explorerStore.compareSelection.role2).toBe('Technology|||Engineering|||Staff Frontend Engineer');
-
-    explorerStore.setCompareSelection(
-      'Technology|||Engineering|||Frontend Engineer',
-      'Technology|||Engineering|||Frontend Engineer',
-    );
-
-    expect(explorerStore.compareSelection.role1).toBe('Technology|||Engineering|||Frontend Engineer');
-    expect(explorerStore.compareSelection.role2).toBe('Technology|||Engineering|||Staff Frontend Engineer');
+  it('focuses the comparison on some roles and drops filters that no longer apply', async () => {
+    const store = useExplorerStore();
+    const dataset = createNormalizedDataset(fixture)!;
+    const [first, second] = dataset.roles.map((role) => role.key);
+    await store.selectRoles(dataset, [first, second]);
+    store.setCompareFilter('role1');
+    expect(store.compareFilter).toBe('role1');
+    store.setCompareFocus([first, second]);
+    expect(store.compareFocus).toEqual([]);
+    store.setCompareFocus([second, first, 'Gone']);
+    expect(store.compareResults?.roleKeys).toEqual([second, first]);
+    store.setCompareFocus([second]);
+    expect(store.compareFilter).toBe('all');
+    expect(store.compareResults?.uniqueSkillKeys).toEqual(store.compareResults?.roles[second].uniqueSkills.map((skill) => skill.skillKey));
+    await store.toggleRole(dataset, first);
+    expect(store.compareFocus).toEqual([]);
   });
 
   it('opens a role profile without touching the selected roles, and keeps its reader while they change', async () => {

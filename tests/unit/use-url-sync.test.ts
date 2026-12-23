@@ -123,7 +123,7 @@ async function mountHarness(initialPath: string, history = createMemoryHistory()
     history,
     routes: [
       { name: 'roles', path: '/roles', component: SyncHarness },
-      { name: 'matrix', path: '/matrix', component: SyncHarness },
+      { path: '/matrix', redirect: (to) => ({ name: 'compare', query: to.query }) },
       { name: 'compare', path: '/compare', component: SyncHarness },
       { name: 'skills', path: '/skills', component: SyncHarness },
     ],
@@ -164,12 +164,8 @@ describe('useUrlSync', () => {
     await settle();
 
     expect(explorerStore.analysisResults?.roleKeys).toEqual(roleKeys);
-    expect(explorerStore.compareSelection).toEqual({
-      role1: roleKeys[1],
-      role2: roleKeys[0],
-    });
+    expect(explorerStore.compareResults?.roleKeys).toEqual([roleKeys[1], roleKeys[0]]);
     expect(explorerStore.compareFilter).toBe('diff');
-    expect(explorerStore.compareShowDescriptions).toBe(true);
 
     wrapper.unmount();
   });
@@ -186,12 +182,8 @@ describe('useUrlSync', () => {
     await settle();
 
     expect(explorerStore.analysisResults?.roleKeys).toEqual([roleKeys[1], roleKeys[0]]);
-    expect(explorerStore.compareSelection).toEqual({
-      role1: roleKeys[1],
-      role2: roleKeys[0],
-    });
+    expect(explorerStore.compareResults?.roleKeys).toEqual([roleKeys[1], roleKeys[0]]);
     expect(explorerStore.compareFilter).toBe('diff');
-    expect(explorerStore.compareShowDescriptions).toBe(true);
 
     wrapper.unmount();
   });
@@ -237,15 +229,17 @@ describe('useUrlSync', () => {
 
     wrapper.unmount();
   });
-  it('restores matrix scope and search from a shared link', async () => {
-    const {wrapper} = await mountHarness('/matrix?roles=' + encodeURIComponent(roleKeys[0]) + '&q=design&coverage=Partial+coverage&order=desc');
+  it('opens an old matrix link on the compare page with its filter and search', async () => {
+    const {wrapper, router} = await mountHarness('/matrix?roles=' + encodeURIComponent(roleKeys[0]) + '&q=design&coverage=Partial+coverage&order=desc');
     useDatasetStore().setDataset(createNormalizedDataset(fixture),'upload');
     await settle();
     const store = useExplorerStore();
     expect(store.selectedRoleKeys).toEqual([roleKeys[0]]);
     expect(store.matrixSearchQuery).toBe('design');
     expect(store.skillSearchQuery).toBe('');
-    expect(store.matrix.scope).toBe('Partial coverage');
+    expect(store.compareFilter).toBe('partial');
+    expect(router.currentRoute.value.path).toBe('/compare');
+    expect(router.currentRoute.value.query.filter).toBe('partial');
     expect(store.matrix.reverse).toBe(true);
     wrapper.unmount();
   });
@@ -325,7 +319,7 @@ describe('useUrlSync', () => {
     const { wrapper } = await mountHarness('/'+view+'?'+roles+'&skill=Component+Architecture&role='+encodeURIComponent(roleKeys[0]));
     useDatasetStore().setDataset(createNormalizedDataset(fixture), 'upload');
     await settle();
-    expect(useExplorerStore().detail.kind).toBe(view === 'matrix' ? 'role-skill' : 'compare-skill');
+    expect(useExplorerStore().detail.kind).toBe('role-skill');
     wrapper.unmount();
   });
 });

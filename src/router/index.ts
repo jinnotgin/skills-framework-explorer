@@ -19,7 +19,7 @@ export const router = createRouter({
   history,
   routes: [
     { path: '/', redirect: '/roles' },
-    { name: 'matrix', path: '/matrix', component: () => import('../components/results/MatrixView.vue') },
+    { path: '/matrix', redirect: (to) => ({ name: 'compare', query: to.query }) },
     { name: 'roles', path: '/roles', component: loadRoleRoute, meta: { prefetch: loadRoleRoute } },
     { name: 'compare', path: '/compare', component: loadCompareRoute, meta: { prefetch: loadCompareRoute } },
     { name: 'skills', path: '/skills', component: loadSkillsRoute, meta: { prefetch: loadSkillsRoute } },

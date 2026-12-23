@@ -3,8 +3,7 @@ import { useExplorerStore } from '../stores/explorer';
 import { useUiStore } from '../stores/ui';
 import { useReaderResults } from './useReaderResults';
 
-// Each result view owns its filtered order. Move within a matrix column when
-// opened from a role cell, or across all visible skills from the title column.
+// Each result view owns its filtered order, which the reader and row arrow keys step through.
 export function useReaderRows(keys: () => string[]) {
   const ui = useUiStore();
   const store = useExplorerStore();

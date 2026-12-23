@@ -1,5 +1,5 @@
-import type { CompareFilter, CompareSkillRow, GlobalSkillAnalysis, RoleAnalysis, SkillTsc } from './types';
-import { sortLevels } from './utils';
+import type { CompareFilter, GlobalSkillAnalysis, RoleAnalysis, SkillTsc } from './types';
+import { getLevelSortValue, sortLevels } from './utils';
 
 export function unmatched(role: RoleAnalysis) {
   return role.tscs.filter((t) => !t.parentSkillTitle || !t.proficiency);
@@ -58,21 +58,29 @@ export function scopeSkill(skill: GlobalSkillAnalysis, sectors: string[]): Globa
   return { ...skill, roles, proficiencyLevels, tscs: skill.tscs.filter((t) => proficiencyLevels.includes(t.proficiency)) };
 }
 
-export function matchesComparison(row: CompareSkillRow, filter: CompareFilter) {
-  const { skill1: a, skill2: b, prof1, prof2 } = row;
-  if (filter === 'role1') return !!a && !b;
-  if (filter === 'role2') return !!b && !a;
-  if (!a || !b) return filter === 'diff' || filter === 'all';
-  const equal =
-    a.proficiencyLevels.length === b.proficiencyLevels.length &&
-    a.proficiencyLevels.every((level) => b.proficiencyLevels.includes(level));
-  if (filter === 'equal') return equal;
-  if (filter === 'diff' || filter === 'levels') return !equal;
-  if (filter === 'higher' || filter === 'lower') {
-    if (prof1.length !== a.proficiencyLevels.length || prof2.length !== b.proficiencyLevels.length) return false;
-    return filter === 'higher' ? Math.max(...prof1) > Math.max(...prof2) : Math.max(...prof1) < Math.max(...prof2);
+export const PAIR_FILTERS: readonly CompareFilter[] = ['higher', 'lower', 'role1', 'role2'];
+export const COMPARE_FILTERS: readonly CompareFilter[] = ['all', 'diff', 'equal', 'shared', 'partial', 'levels', ...PAIR_FILTERS];
+
+/** One entry for each compared role: the levels it requires, or undefined without an assignment. */
+export function matchesComparison(roles: (readonly string[] | undefined)[], filter: CompareFilter) {
+  if (filter === 'all') return true;
+  const [a, b] = roles;
+  if (PAIR_FILTERS.includes(filter)) {
+    if (roles.length !== 2) return false;
+    if (filter === 'role1') return !!a && !b;
+    if (filter === 'role2') return !!b && !a;
+    if (!a || !b) return false;
+    const [left, right] = [a, b].map((levels) => levels.map(getLevelSortValue));
+    if (left.includes(null) || right.includes(null)) return false;
+    const gap = Math.max(...(left as number[])) - Math.max(...(right as number[]));
+    return filter === 'higher' ? gap > 0 : gap < 0;
   }
-  return true;
+  const shared = roles.every(Boolean);
+  if (filter === 'shared') return shared;
+  if (filter === 'partial') return !shared;
+  const equal = shared && roles.every((levels) => levels!.length === a!.length && levels!.every((level) => a!.includes(level)));
+  if (filter === 'equal') return equal;
+  return filter === 'levels' ? shared && !equal : !equal;
 }
 
 type SearchableSkill = { title: string; subtitle: string; description: string; tscs: SkillTsc[] };
@@ -112,13 +120,4 @@ export function matchesSkill(skill: SearchableSkill, query: string) {
 export function matchHint(skill: SearchableSkill, query: string) {
   const field = matchField(skill, query);
   return field && field !== 'title' ? 'Matched ' + field : '';
-}
-
-export function differenceLabel(row: CompareSkillRow) {
-  if (!row.skill1) return 'Only in role 2';
-  if (!row.skill2) return 'Only in role 1';
-  if (matchesComparison(row, 'equal')) return 'Same';
-  if (matchesComparison(row, 'higher')) return 'Role 1 higher';
-  if (matchesComparison(row, 'lower')) return 'Role 2 higher';
-  return 'Mixed levels';
 }

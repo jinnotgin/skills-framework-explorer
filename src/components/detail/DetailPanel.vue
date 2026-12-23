@@ -68,17 +68,21 @@
           <span v-if="flags.casl" class="badge badge-success">CASL</span>
         </div>
         <p v-if="skill.description">{{ skill.description }}</p>
-        <dl v-if="compareSkillDetail || roleSkillDetail" class="assignments">
-          <template v-if="compareSkillDetail">
-            <dt>{{ compareSkillDetail.role1Label }}</dt>
-            <dd>{{ compareSkillDetail.role1Levels }}</dd>
-            <dt>{{ compareSkillDetail.role2Label }}</dt>
-            <dd>{{ compareSkillDetail.role2Levels }}</dd>
-          </template>
-          <template v-else-if="roleSkillDetail && detail.roleKey && analysisResults">
-            <dt>{{ formatRoleLabel(analysisResults.roles[detail.roleKey]) }}</dt>
-            <dd>{{ formatLevelSummary(roleSkillDetail.proficiencyLevels) }}</dd>
-          </template>
+        <ul v-if="columns.length" class="columns" aria-label="Levels by role">
+          <li v-for="column in columns" :key="column.key">
+            <button
+              :disabled="!column.assigned"
+              :aria-pressed="detail.roleKey === column.key"
+              :title="column.assigned ? (detail.roleKey === column.key ? 'Show every role' : 'Show only what this role needs') : undefined"
+              @click="focusRole(column.key)"
+            >
+              <span>{{ column.name }}<small>{{ column.context }}</small></span><strong>{{ column.levels }}</strong>
+            </button>
+          </li>
+        </ul>
+        <dl v-else-if="roleSkillDetail && detail.roleKey && analysisResults" class="assignments">
+          <dt>{{ formatRoleLabel(analysisResults.roles[detail.roleKey]) }}</dt>
+          <dd>{{ formatLevelSummary(roleSkillDetail.proficiencyLevels) }}</dd>
         </dl>
         <section v-if="current" class="proficiency">
           <div class="level-options" role="group" aria-label="Proficiency levels">
@@ -105,7 +109,7 @@
             <code>{{ t.code }}</code> {{ t.title }}
           </div>
         </details>
-        <details v-if="skillCentricDetail?.roles.length" open>
+        <details v-if="!columns.length && skillCentricDetail?.roles.length" open>
           <summary>
             Required by {{ skillCentricDetail.roles.length }} {{ skillCentricDetail.roles.length === 1 ? 'role' : 'roles' }}
           </summary>
@@ -127,9 +131,8 @@ import UiCopyButton from '../ui/UiCopyButton.vue';
 import ResizeGrip from '../ui/ResizeGrip.vue';
 import { useRoute } from 'vue-router';
 
-import { compareTscEntries, comparisonSubtitle } from '../../lib/skills-framework/analysis';
-import { scopeSkill } from '../../lib/skills-framework/workbench';
-import { formatLevelHeading, formatLevelSummary, formatRoleLabel, sortLevels } from '../../lib/skills-framework/utils';
+import { scopeSkill, unusable } from '../../lib/skills-framework/workbench';
+import { formatLevelHeading, formatLevelSummary, formatRoleLabel } from '../../lib/skills-framework/utils';
 import { useReaderResults } from '../../composables/useReaderResults';
 import { useExplorerStore } from '../../stores/explorer';
 import { useUiStore } from '../../stores/ui';
@@ -155,55 +158,29 @@ const roleSkillDetail = computed(() => {
   );
 });
 
-const compareSkillDetail = computed(() => {
-  if (!analysisResults.value || detail.value.kind !== 'compare-skill' || !detail.value.role1Key || !detail.value.role2Key) {
-    return null;
-  }
-
-  const role1 = analysisResults.value.roles[detail.value.role1Key];
-  const role2 = analysisResults.value.roles[detail.value.role2Key];
-  if (!role1 || !role2) {
-    return null;
-  }
-
-  const skill1 = role1.uniqueSkills.find((skill) => skill.skillKey === detail.value.skillKey) ?? null;
-  const skill2 = role2.uniqueSkills.find((skill) => skill.skillKey === detail.value.skillKey) ?? null;
-  if (!skill1 && !skill2) {
-    return null;
-  }
-
-  const allLevels = sortLevels([...Object.keys(skill1?.proficiencies ?? {}), ...Object.keys(skill2?.proficiencies ?? {})]);
-
-  return {
-    title: skill1?.title || skill2?.title || detail.value.skillTitle,
-    subtitle: comparisonSubtitle(skill1, skill2),
-    description: skill1?.description || skill2?.description || 'No description available.',
-    role1Label: formatRoleLabel(role1),
-    role2Label: formatRoleLabel(role2),
-    role1Levels: skill1 ? formatLevelSummary(skill1.proficiencyLevels) : 'No assignment',
-    role2Levels: skill2 ? formatLevelSummary(skill2.proficiencyLevels) : 'No assignment',
-    levels: allLevels.map((level) => {
-      const left = skill1?.proficiencies[level];
-      const right = skill2?.proficiencies[level];
-      const knowledgeItems = Array.from(new Set([...(left?.knowledgeItems ?? []), ...(right?.knowledgeItems ?? [])]));
-      const abilityItems = Array.from(new Set([...(left?.abilityItems ?? []), ...(right?.abilityItems ?? [])]));
-      const tscs = [...(left?.tscs ?? []), ...(right?.tscs ?? [])]
-        .filter(
-          (tsc, index, items) =>
-            items.findIndex((candidate) => candidate.code === tsc.code && candidate.proficiency === tsc.proficiency) === index,
-        )
-        .sort(compareTscEntries);
-
-      return {
-        level,
-        proficiencyDescription: left?.proficiencyDescription || right?.proficiencyDescription || '',
-        knowledgeItems,
-        abilityItems,
-        tscs,
-      };
-    }),
-  };
+// Compare keeps every role's level in view, whichever column was opened.
+const columns = computed(() => {
+  const results = analysisResults.value;
+  if (route.name !== 'compare' || !results) return [];
+  const levels = results.roleKeys.map((key) => {
+    const role = results.roles[key];
+    const own = role.uniqueSkills.find((item) => item.skillKey === detail.value.skillKey);
+    return {
+      key,
+      name: role.role,
+      context: [role.track, role.sector].filter(Boolean).join(' · '),
+      assigned: !!own && !unusable(role),
+      levels: unusable(role) ? 'N/A' : own ? formatLevelSummary(own.proficiencyLevels) : '—',
+    };
+  });
+  // Up to three roles keep the table's order. Longer lists start with the roles that need the skill.
+  return levels.length > 3 ? levels.sort((a, b) => Number(b.assigned) - Number(a.assigned)) : levels;
 });
+function focusRole(key: string) {
+  const { skillKey, skillTitle, roleKey } = detail.value;
+  if (roleKey === key) explorerStore.openSkillCentricDetail(skillKey, skillTitle);
+  else explorerStore.openRoleSkillDetail(skillKey, skillTitle, key);
+}
 
 const skillCentricDetail = computed(() => {
   if (!analysisResults.value || detail.value.kind !== 'skill-centric' || !detail.value.skillKey) {
@@ -228,22 +205,19 @@ const skillCentricDetail = computed(() => {
   };
 });
 
-const skill = computed(() => roleSkillDetail.value ?? compareSkillDetail.value ?? skillCentricDetail.value);
+const skill = computed(() => roleSkillDetail.value ?? skillCentricDetail.value);
 const levels = computed(
   () =>
-    compareSkillDetail.value?.levels.map((l) => l.level) ??
     roleSkillDetail.value?.proficiencyLevels ??
     skillCentricDetail.value?.proficiencyLevels ??
     [],
 );
 const current = computed(
   () =>
-    compareSkillDetail.value?.levels.find((l) => l.level === activeLevel.value) ??
     (roleSkillDetail.value ?? skillCentricDetail.value)?.proficiencies[activeLevel.value],
 );
 const flags = computed(() => {
-  const codes = compareSkillDetail.value?.levels.flatMap(level => level.tscs) ??
-    roleSkillDetail.value?.tscs ?? skillCentricDetail.value?.tscs ?? [];
+  const codes = roleSkillDetail.value?.tscs ?? skillCentricDetail.value?.tscs ?? [];
   return { emerging: codes.some(code => code.isEmerging), casl: codes.some(code => code.isCasl) };
 });
 const groups = computed(() => [
@@ -255,12 +229,7 @@ const copyText = computed(() =>
     skill.value?.title,
     skill.value?.subtitle,
     skill.value?.description,
-    ...(compareSkillDetail.value
-      ? [
-          compareSkillDetail.value.role1Label + ' — ' + compareSkillDetail.value.role1Levels,
-          compareSkillDetail.value.role2Label + ' — ' + compareSkillDetail.value.role2Levels,
-        ]
-      : []),
+    ...columns.value.map((column) => [column.name, column.context].filter(Boolean).join(' · ') + ' — ' + column.levels),
     formatLevelHeading(activeLevel.value),
     current.value?.proficiencyDescription,
     ...groups.value.flatMap((g) => [g.label, ...g.items]),
@@ -277,11 +246,11 @@ function move(delta: number, event?: KeyboardEvent) {
   event?.preventDefault();
   const next = analysisResults.value?.uniqueSkills[uiStore.skillOrder[position.value + delta]];
   if (!next) return;
-  const { kind, roleKey, role1Key, role2Key, focusedRoleKey } = detail.value;
-  if (kind === 'role-skill' && roleKey) explorerStore.openRoleSkillDetail(next.skillKey, next.title, roleKey);
-  else if (kind === 'compare-skill' && role1Key && role2Key) {
-    explorerStore.openCompareSkillDetail(next.skillKey, next.title, role1Key, role2Key);
-  } else explorerStore.openSkillCentricDetail(next.skillKey, next.title, focusedRoleKey);
+  const { kind, roleKey, focusedRoleKey } = detail.value;
+  // Compare steps through every row, so a role that lacks the next skill gives way to all of them.
+  const held = !!roleKey && !!analysisResults.value?.roles[roleKey]?.uniqueSkills.some((skill) => skill.skillKey === next.skillKey);
+  if (kind === 'role-skill' && roleKey && held) explorerStore.openRoleSkillDetail(next.skillKey, next.title, roleKey);
+  else explorerStore.openSkillCentricDetail(next.skillKey, next.title, focusedRoleKey);
 }
 
 watch(
@@ -408,6 +377,58 @@ p {
 dd {
   color: var(--primary-strong);
   font-weight: 620;
+}
+.columns {
+  display: grid;
+  gap: 2px;
+  max-height: 264px;
+  margin-top: 14px;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border-default);
+  border-radius: 9px;
+}
+.columns li {
+  margin: 0;
+  padding: 0;
+}
+.columns button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 560;
+  line-height: 1.35;
+  text-align: left;
+}
+.columns button:not(:disabled):hover {
+  background: var(--surface-muted);
+}
+.columns button[aria-pressed='true'] {
+  background: var(--primary-soft);
+}
+.columns button:disabled {
+  opacity: 1;
+  color: var(--text-muted);
+}
+.columns small {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.columns strong {
+  flex: none;
+  color: var(--primary-strong);
+  font-weight: 640;
+}
+.columns :disabled strong {
+  color: inherit;
 }
 .proficiency {
   margin: 20px 0;

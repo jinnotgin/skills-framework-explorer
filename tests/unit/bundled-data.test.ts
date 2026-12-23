@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { createNormalizedDataset } from '../../src/lib/skills-framework/parser';
-import { buildAnalysis, buildAnalysisFromRoleAnalyses, buildCompareRows } from '../../src/lib/skills-framework/analysis';
+import { buildAnalysis, buildAnalysisFromRoleAnalyses } from '../../src/lib/skills-framework/analysis';
 import type { DatasetRawData } from '../../src/lib/skills-framework/types';
 
 it('preserves assignment counts and distinct parent links in the shipped archive and cached analysis', async () => {
@@ -32,18 +32,16 @@ it('preserves assignment counts and distinct parent links in the shipped archive
     }
   }
   expect(actual).toBe(expected);
-  const designPair = buildCompareRows(results, 'Design|||Business|||Product Manager', 'Design|||Business|||Design Facilitator');
-  const collaboration = designPair.filter((row) => row.title === 'Collaboration');
-  expect(collaboration).toHaveLength(1);
-  expect(collaboration[0].subtitle).toContain('2 CCS codes');
-  expect(collaboration[0].skill1?.proficiencyLevels).toEqual(['Intermediate']);
-  expect(collaboration[0].skill2?.proficiencyLevels).toEqual(['Advanced']);
-  const synthesis = designPair.filter((row) => row.title === 'Emerging Technology Synthesis');
-  expect(synthesis).toHaveLength(1);
-  expect(synthesis[0].prof1).toEqual([4]);
-  expect(synthesis[0].prof2).toEqual([3]);
-  expect(synthesis[0].skill1?.tscs.map((t) => t.code)).toEqual(['DSN-SNA-4011-1.1-1']);
-  expect(synthesis[0].skill2?.tscs.map((t) => t.code)).toEqual(['DSN-SNA-3011-1.1']);
+  const pair = ['Design|||Business|||Product Manager', 'Design|||Business|||Design Facilitator'];
+  const design = buildAnalysis(data, pair)!;
+  const titled = (title: string) => design.uniqueSkillKeys.map((key) => design.uniqueSkills[key]).filter((skill) => skill.title === title);
+  const levels = (title: string) => pair.map((key) => design.roles[key].uniqueSkills.find((skill) => skill.title === title));
+  expect(titled('Collaboration')).toHaveLength(1);
+  expect(titled('Collaboration')[0].subtitle).toContain('2 CCS codes');
+  expect(levels('Collaboration').map((skill) => skill?.proficiencyLevels)).toEqual([['Intermediate'], ['Advanced']]);
+  expect(titled('Emerging Technology Synthesis')).toHaveLength(1);
+  expect(levels('Emerging Technology Synthesis').map((skill) => skill?.proficiencyLevels)).toEqual([['4'], ['3']]);
+  expect(levels('Emerging Technology Synthesis').map((skill) => skill?.tscs.map((t) => t.code))).toEqual([['DSN-SNA-4011-1.1-1'], ['DSN-SNA-3011-1.1']]);
   const keys = results.roleKeys.slice(0, 10);
   const cached = buildAnalysisFromRoleAnalyses(keys.map((roleKey) => ({ roleKey, ...results.roles[roleKey] })))!;
   const direct = buildAnalysis(data, keys)!;

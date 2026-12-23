@@ -9,7 +9,7 @@
           >{{ count.toLocaleString() }} {{ count === 1 ? 'result' : 'results' }} · {{ roles.length }}
           {{ roles.length === 1 ? 'role' : 'roles' }}</strong
         >
-        <small>{{ filter || 'All results' }}{{ name === 'Matrix' ? ' · All pages' : '' }}</small>
+        <small>{{ filter || 'All results' }}{{ visible ? ' · All pages' : '' }}</small>
         <small>Full requirements repeat a code under each skill it maps to.</small>
         <small v-if="note">Left out, no published mapping: {{ note }}</small>
       </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildAnalysis, buildCompareRows } from '../../src/lib/skills-framework/analysis';
+import { buildAnalysis, variantSubtitles } from '../../src/lib/skills-framework/analysis';
 import { createNormalizedDataset } from '../../src/lib/skills-framework/parser';
 import type { DatasetRawData } from '../../src/lib/skills-framework/types';
 
@@ -692,23 +692,17 @@ describe('skills framework analysis', () => {
     expect(componentSkill?.proficiencyLevels).toEqual(['3', '5']);
   });
 
-  it('derives compare rows that preserve proficiency differences', () => {
+  it('keeps the levels of each role, preserving proficiency differences', () => {
     const dataset = createNormalizedDataset(fixture);
     const results = buildAnalysis(dataset, [
       'Technology|||Engineering|||Frontend Engineer',
       'Technology|||Engineering|||Staff Frontend Engineer',
     ]);
 
-    const rows = buildCompareRows(
-      results,
-      'Technology|||Engineering|||Frontend Engineer',
-      'Technology|||Engineering|||Staff Frontend Engineer',
-    );
-
-    expect(rows).toHaveLength(2);
-    expect(rows[0]?.title).toBe('Component Architecture');
-    expect(rows[0]?.prof1).toEqual([3]);
-    expect(rows[0]?.prof2).toEqual([5]);
+    expect(results?.uniqueSkillKeys).toHaveLength(2);
+    const shared = results!.uniqueSkills[results!.uniqueSkillKeys[0]];
+    expect(shared.title).toBe('Component Architecture');
+    expect(shared.roles.map((role) => role.proficiencies)).toEqual([['3'], ['5']]);
   });
 
   it('splits same-named skills by content variant and merges exact duplicates', () => {
@@ -734,8 +728,7 @@ describe('skills framework analysis', () => {
     const splitVariant = changeManagementVariants.find((skill) => skill.roles.length === 1);
     expect(splitVariant?.roles[0]?.name).toBe('Operations Manager');
     expect(splitVariant?.proficiencies['3']?.tscs[0]?.code).toBe('TSC200');
-    const variants = buildCompareRows(results, 'Consulting|||Advisory|||Transformation Analyst', 'Finance|||Operations|||Operations Manager');
-    expect(variants.find(row => row.skillKey === splitVariant?.skillKey)?.subtitle).toContain('Variant · Finance · TSC200');
+    expect(variantSubtitles(changeManagementVariants).get(splitVariant!.skillKey)).toContain('Variant · Finance · TSC200');
   });
 
   it('collapses proficiency-coded TSC families into one skill row', () => {

@@ -5,7 +5,7 @@ import CompareView from '../../src/components/results/CompareView.vue';
 import { useExplorerStore } from '../../src/stores/explorer';
 import { normalizeWorkbookRows, uploadProblem } from '../../src/lib/skills-framework/workbookSchema';
 import { describe, expect, it } from 'vitest';
-import { buildAnalysis, buildCompareRows } from '../../src/lib/skills-framework/analysis';
+import { buildAnalysis } from '../../src/lib/skills-framework/analysis';
 import { createNormalizedDataset } from '../../src/lib/skills-framework/parser';
 import { delimited, requirements } from '../../src/lib/skills-framework/report';
 import { gapNote, incomplete, matchRank, matchesComparison, matchesSkill, findRoles, scopeSkill, skillLinks, unusable } from '../../src/lib/skills-framework/workbench';
@@ -24,7 +24,7 @@ const data = createNormalizedDataset({
 })!;
 const keys = data.roles.map((role) => role.key);
 const results = buildAnalysis(data, keys)!;
-const compare = (a: number, b: number) => buildCompareRows(results, keys[a], keys[b])[0];
+const compare = (...roles: number[]) => roles.map((i) => results.roles[keys[i]].uniqueSkills[0]?.proficiencyLevels);
 
 describe('workbench accuracy', () => {
   it('keeps differences at a shared maximum', () => {
@@ -75,6 +75,10 @@ describe('workbench accuracy', () => {
     expect(matchesComparison(compare(2, 2), 'equal')).toBe(true);
     expect(matchesComparison(compare(0, 3), 'role1')).toBe(true);
     expect(matchesComparison(compare(3, 0), 'levels')).toBe(false);
+    expect(matchesComparison(compare(0, 1, 2), 'levels')).toBe(true);
+    expect(matchesComparison(compare(0, 0, 3), 'partial')).toBe(true);
+    expect(matchesComparison(compare(0, 0, 0), 'equal')).toBe(true);
+    expect(matchesComparison(compare(0, 1, 2), 'higher')).toBe(false);
   });
   it('does not infer a missing level from another assignment with the same code', () => {
     expect(incomplete(results.roles[keys[3]])).toBe(true);
@@ -144,27 +148,28 @@ describe('quarterly release schema', () => {
   });
 });
 
-it('keeps one comparison filter active when switching roles and toggling descriptions', async () => {
+it('filters any number of roles, and offers the directional filters only for two', async () => {
   const pinia = createPinia();
   const store = useExplorerStore(pinia);
   await store.runAnalysis(data, keys.slice(0, 3));
-  store.setCompareFilter('levels');
   const view = mount(CompareView, { global: { plugins: [pinia], provide: { [routeLocationKey]: { name: 'compare' } } } });
-  const choose = async (label: string, option: string) => {
-    await view.get(`[aria-label^="${label}: "]`).trigger('click');
-    await view.findAll('[role=option]').find((el) => el.text().includes(option))!.trigger('click');
-    expect(view.find('[role=listbox]').exists()).toBe(false);
-  };
-  expect(view.find('[aria-label="Filter comparison: Different levels"]').exists()).toBe(true);
-  await choose('Filter comparison', 'Same levels');
-  expect(view.text()).toContain('0 of 1 shown');
-  await view.get('[aria-label="Swap roles"]').trigger('click');
-  expect(store.compareSelection).toEqual({ role1: keys[1], role2: keys[0] });
-  await choose('Role 2', keys[2].split('|||')[0]);
-  expect(store.compareSelection.role2).toBe(keys[2]);
-  expect(store.compareFilter).toBe('equal');
-  const descriptions = view.get('[aria-label="Show proficiency descriptions"]');
-  await descriptions.trigger('click');
-  expect(descriptions.attributes('aria-pressed')).toBe('true');
+  const options = () => view.findAll('[role=option]').map((el) => el.text());
+  expect(view.get('.quick-filters').text()).toMatch(/All\s*1.*Differences\s*1.*Same\s*0/);
+  await view.get('[aria-label^="Filter comparison"]').trigger('click');
+  expect(options()).toHaveLength(6);
+  document.dispatchEvent(new Event('pointerdown'));
+  await view.get('[aria-label^="Focus on roles"]').trigger('click');
+  await view.findAll('[role=option]').find((el) => el.text().includes('· A'))!.trigger('click');
+  await view.findAll('[role=option]').find((el) => el.text().includes('· C'))!.trigger('click');
+  expect(store.compareFocus).toEqual([keys[0], keys[2]]);
+  expect(view.findAll('thead th')).toHaveLength(3);
+  document.dispatchEvent(new Event('pointerdown'));
+  await view.get('[aria-label^="Filter comparison"]').trigger('click');
+  await view.findAll('[role=option]').find((el) => el.text().includes('Higher in Production Manager · Production · A'))!.trigger('click');
+  expect(store.compareFilter).toBe('higher');
+  expect(view.findAll('tbody tr')).toHaveLength(1);
+  await view.get('.view-title .link').trigger('click');
+  expect(store.compareFilter).toBe('all');
+  expect(view.findAll('thead th')).toHaveLength(4);
   view.unmount();
 });

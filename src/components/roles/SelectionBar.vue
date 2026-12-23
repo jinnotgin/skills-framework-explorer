@@ -49,10 +49,7 @@ const router = useRouter();
 const selected = computed(() => store.selectedRoleKeys.map((key) => data.roleByKey[key]).filter(Boolean));
 // The Roles page already lists every role, so it needs no picker.
 const finding = computed(() => route.name === 'roles' && !store.activeRoleKey);
-const next = computed(() => {
-  const count = store.selectedRoleKeys.length;
-  return count < 2 ? null : views.find((view) => view.path === (count === 2 ? '/compare' : '/matrix'));
-});
+const next = computed(() => (store.selectedRoleKeys.length < 2 ? null : views.find((view) => view.path === '/compare')));
 
 // Many roles share a name. Add only the detail that tells the selected ones apart.
 function context(role: (typeof data.roles)[number]) {

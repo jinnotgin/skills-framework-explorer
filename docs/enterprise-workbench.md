@@ -36,12 +36,12 @@ The build and 18 tests passed. The 6.5 MB archive expands to about 148 MB of JSO
 2. Correct comparison semantics and test missing data, role identity and variant handling.
 3. Index assignments by role, avoid unnecessary recomputation, split heavy workbook code, investigate worker processing and profile cold and warm startup.
 4. Use a compact, neutral workspace with persistent role selection, independent scrolling, keyboard controls, collapsible panels, dense tables and explicit dataset status. Preserve mobile access. Remove ornamental empty states. Prioritise readable labels, predictable focus and low interaction cost.
-5. Add a multi-role matrix, search by code and content, filtered CSV and Excel reports, clipboard output and local saved workspaces. Extend column control, sorting and density options based on real workflow needs.
+5. Add a multi-role comparison (first built as a separate matrix, since merged into Compare), search by code and content, filtered CSV and Excel reports, clipboard output and local saved workspaces. Extend column control, sorting and density options based on real workflow needs.
 6. Verify deep links, uploads, caches, reports, role switching and responsive layouts. Reconcile exports against source data and track performance on representative devices.
 
 ## Acceptance workflow
 
-Select roles from multiple sectors, change the selection without reopening a modal, compare two roles, inspect supporting statements, scan the matrix, export the filtered selection, then reopen the workspace. Check the same path with unavailable roles and workbook uploads. A user must be able to identify the source and scope of a result at every step.
+Select roles from multiple sectors, change the selection without reopening a modal, compare two or more roles, inspect supporting statements, export the filtered selection, then reopen the workspace. Check the same path with unavailable roles and workbook uploads. A user must be able to identify the source and scope of a result at every step.
 
 ## Implementation checkpoint · 23 December 2026
 

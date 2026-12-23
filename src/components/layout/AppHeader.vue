@@ -11,17 +11,37 @@
       views.find((v) => v.path === $route.path)?.label
     }}</span>
     <TermsHelp />
-    <button class="source" @click="$emit('openDataModal')">
-      <Database :size="15" />{{ data.isPreloading ? 'Loading' : data.importMode === 'preloaded' ? 'Bundle' : 'Data' }}
-      <span class="hidden sm:inline">{{ data.importMode === 'upload' ? 'Uploaded' : data.generatedAt && 'built ' + data.generatedAt.slice(0, 10) }}</span>
+    <button class="icon-btn data" :class="{ uploaded: data.importMode === 'upload' }" :aria-label="'Data files: ' + source" :title="source" @click="$emit('openDataModal')">
+      <Database :size="16" />
     </button>
   </header>
 </template>
 <script setup lang="ts">
+import { computed } from 'vue';
 import { ChevronRight, Database } from 'lucide-vue-next';
 import TermsHelp from '../ui/TermsHelp.vue';
 import { views } from '../../lib/views';
 import { useDatasetStore } from '../../stores/dataset';
 defineEmits<{ openDataModal: [] }>();
 const data = useDatasetStore();
+// The dialog has the details. A dot marks your own files, since they change every page.
+const source = computed(() =>
+  data.isPreloading ? 'Loading data' : data.importMode === 'upload' ? 'Your uploaded data' : 'Bundled data' + (data.generatedAt ? ', built ' + data.generatedAt.slice(0, 10) : ''),
+);
 </script>
+<style scoped>
+.data {
+  position: relative;
+}
+.data.uploaded::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #12a695;
+}
+</style>
