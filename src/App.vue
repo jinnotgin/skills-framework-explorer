@@ -58,7 +58,16 @@
           <span>{{ explorerStore.analysisResults.totalUniqueSkills }} variants</span>
           <span>{{ explorerStore.analysisResults.totalTscs }} requirements</span>
         </div>
-        <div v-if="APP_VERSION" class="font-medium text-[var(--text-primary)] sm:text-right">v{{ APP_VERSION }}</div>
+        <a
+          v-if="APP_COMMIT"
+          :href="APP_REPO_URL"
+          class="font-mono text-[11px] text-[var(--text-muted)] opacity-80 hover:text-[var(--primary-strong)] hover:underline hover:opacity-100 focus-visible:opacity-100"
+          target="_blank"
+          rel="noreferrer"
+          title="View project on GitHub"
+          :aria-label="`Build ${APP_COMMIT}, view project on GitHub`"
+          >{{ APP_COMMIT }}</a
+        >
       </div>
     </footer>
 
@@ -83,7 +92,7 @@ import { useUrlSync } from './composables/useUrlSync';
 import { useDatasetStore } from './stores/dataset';
 import { useExplorerStore } from './stores/explorer';
 import { useUiStore } from './stores/ui';
-import { APP_AUTHOR_NAME, APP_AUTHOR_URL, APP_COPYRIGHT_START_YEAR, APP_VERSION } from './lib/appMeta';
+import { APP_AUTHOR_NAME, APP_AUTHOR_URL, APP_COMMIT, APP_COPYRIGHT_START_YEAR, APP_REPO_URL } from './lib/appMeta';
 
 const datasetStore = useDatasetStore();
 const explorerStore = useExplorerStore();

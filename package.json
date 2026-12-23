@@ -1,7 +1,6 @@
 {
   "name": "skills-framework-explorer",
   "version": "1.0.0",
-  "appVersion": "13",
   "private": true,
   "type": "module",
   "scripts": {
