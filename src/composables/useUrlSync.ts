@@ -4,7 +4,6 @@ import { useRoute, useRouter } from 'vue-router';
 import { useDatasetStore } from '../stores/dataset';
 import { useExplorerStore } from '../stores/explorer';
 import { COMPARE_FILTERS } from '../lib/skills-framework/workbench';
-import type { CompareFilter } from '../lib/skills-framework/types';
 import { useReaderResults } from './useReaderResults';
 
 function readStringArray(value: unknown): string[] {
@@ -27,9 +26,6 @@ function uniqueValidRoleKeys(roleKeys: Array<string | null>, roleLookup: Record<
 function oneOrMany(values: string[]) {
   return values.length === 1 ? values[0] : values;
 }
-
-// The matrix used to be a page of its own, with these filters.
-const COVERAGE: Record<string, CompareFilter> = { 'All available roles': 'shared', 'Partial coverage': 'partial' };
 
 export function useUrlSync() {
   const router = useRouter();
@@ -182,7 +178,7 @@ export function useUrlSync() {
         // Older links name a pair of roles instead of the columns in focus.
         const focus = incomingQuery.focus ? readStringArray(incomingQuery.focus) : compareRole1 && compareRole2 ? [compareRole1, compareRole2] : [];
         if (restore || focus.length) explorerStore.setCompareFocus(focus);
-        const filter = COVERAGE[String(incomingQuery.coverage)] ?? COMPARE_FILTERS.find((value) => value === incomingQuery.filter);
+        const filter = COMPARE_FILTERS.find((value) => value === incomingQuery.filter);
         if (restore || filter) explorerStore.setCompareFilter(filter ?? 'all');
         if (restore || incomingQuery.order) explorerStore.matrix.reverse = incomingQuery.order === 'desc';
       }

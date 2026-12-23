@@ -123,7 +123,6 @@ async function mountHarness(initialPath: string, history = createMemoryHistory()
     history,
     routes: [
       { name: 'roles', path: '/roles', component: SyncHarness },
-      { path: '/matrix', redirect: (to) => ({ name: 'compare', query: to.query }) },
       { name: 'compare', path: '/compare', component: SyncHarness },
       { name: 'skills', path: '/skills', component: SyncHarness },
     ],
@@ -229,8 +228,8 @@ describe('useUrlSync', () => {
 
     wrapper.unmount();
   });
-  it('opens an old matrix link on the compare page with its filter and search', async () => {
-    const {wrapper, router} = await mountHarness('/matrix?roles=' + encodeURIComponent(roleKeys[0]) + '&q=design&coverage=Partial+coverage&order=desc');
+  it('restores the compare filter, search and order from a link', async () => {
+    const {wrapper, router} = await mountHarness('/compare?roles=' + encodeURIComponent(roleKeys[0]) + '&q=design&filter=partial&order=desc');
     useDatasetStore().setDataset(createNormalizedDataset(fixture),'upload');
     await settle();
     const store = useExplorerStore();
@@ -238,7 +237,6 @@ describe('useUrlSync', () => {
     expect(store.matrixSearchQuery).toBe('design');
     expect(store.skillSearchQuery).toBe('');
     expect(store.compareFilter).toBe('partial');
-    expect(router.currentRoute.value.path).toBe('/compare');
     expect(router.currentRoute.value.query.filter).toBe('partial');
     expect(store.matrix.reverse).toBe(true);
     wrapper.unmount();
@@ -314,9 +312,9 @@ describe('useUrlSync', () => {
     expect(router.currentRoute.value.query.scope).toBe('all');
     wrapper.unmount();
   });
-  it.each(['matrix', 'compare'])('restores the reader on a %s deep link', async (view) => {
+  it('restores the reader on a compare deep link', async () => {
     const roles = roleKeys.slice(0, 2).map(key => 'roles=' + encodeURIComponent(key)).join('&');
-    const { wrapper } = await mountHarness('/'+view+'?'+roles+'&skill=Component+Architecture&role='+encodeURIComponent(roleKeys[0]));
+    const { wrapper } = await mountHarness('/compare?'+roles+'&skill=Component+Architecture&role='+encodeURIComponent(roleKeys[0]));
     useDatasetStore().setDataset(createNormalizedDataset(fixture), 'upload');
     await settle();
     expect(useExplorerStore().detail.kind).toBe('role-skill');
