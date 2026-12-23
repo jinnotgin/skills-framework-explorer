@@ -62,6 +62,7 @@ export interface ReportScope {
   filter: string;
   date: string;
   source: string;
+  note?: string;
 }
 
 export function reportFilename(scope: ReportScope, format: 'Excel' | 'Summary' | 'Requirements') {
@@ -82,5 +83,6 @@ export function csvRows(rows: string[][], scope: ReportScope) {
   return rows.map((row, i) => [
     ...row,
     ...(i ? [selected, scope.filter, scope.date, scope.source] : ['Selection', 'Filter', 'Export date (UTC)', 'Dataset']),
+    ...(scope.note ? [i ? scope.note : 'Left out (no published mapping)'] : []),
   ]);
 }

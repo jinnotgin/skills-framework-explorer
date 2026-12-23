@@ -885,3 +885,16 @@ input {
     padding: 8px 4px;
   }
 }
+
+/* A real button for assistive tech. Mouse clicks fall through so the row keeps focus and its shortcuts. */
+.row-title {
+  display: block;
+  max-width: 100%;
+  text-align: left;
+  pointer-events: none;
+}
+@media (max-width: 1023px) {
+  .catalog .link {
+    min-height: 40px;
+  }
+}

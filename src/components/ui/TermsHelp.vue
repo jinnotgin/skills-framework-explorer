@@ -19,6 +19,7 @@ const terms = [
   ['Skill title', 'The name that groups related competencies in the published framework.'],
   ['Skill variant', 'One version of a skill title. A title has several variants when sectors or revisions publish different content for it.'],
   ['Requirement', 'One competency code at one level, assigned to one role. A role can have several requirements for the same variant.'],
+  ['Skill link', 'A requirement matched to a skill. A code that maps to two skills has two links, and exports list one row per link.'],
   ['Levels', 'Technical skills use numbers, with higher meaning more advanced. Generic (critical core) skills use Basic, Intermediate and Advanced.'],
   ['Families', 'Shown when one variant combines competency code families whose published content matches.'],
   ['Emerging, CASL', 'Flags copied from the official workbooks.'],

@@ -5,7 +5,7 @@
         :disabled="disabled"
         :size="size"
         :variant="variant"
-        :aria-label="tooltipText"
+        :aria-label="copyState === 'idle' && label ? label : tooltipText"
         @click="handleClick"
       >
         <Transition name="copy-icon" mode="out-in">
@@ -37,6 +37,8 @@ const props = withDefaults(
     text: string | (() => string);
     disabled?: boolean;
     tooltip?: string;
+    /** Accessible name when the tooltip alone is ambiguous, e.g. one button per row. */
+    label?: string;
     successTooltip?: string;
     errorTooltip?: string;
     resetDelay?: number;

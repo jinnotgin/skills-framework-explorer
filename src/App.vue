@@ -18,11 +18,11 @@
       @click="uiStore.setSidebarOpen(false)"
     ></div>
 
-    <AppHeader @open-data-modal="uiStore.setDataModalOpen(true)" />
+    <AppHeader :inert="drawerOpen" @open-data-modal="uiStore.setDataModalOpen(true)" />
 
     <main class="relative flex min-h-0 flex-1 pb-20 lg:overflow-hidden lg:pb-0">
       <AppSidebar :inert="uiStore.readerExpanded" />
-      <section :inert="uiStore.readerExpanded || (uiStore.isMobile && explorerStore.detail.open)" class="flex min-h-0 min-w-0 flex-1 flex-col">
+      <section :inert="drawerOpen || uiStore.readerExpanded || (uiStore.isMobile && explorerStore.detail.open)" class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div v-if="datasetStore.isPreloading" class="workspace-surface">
           <DatasetLoading />
         </div>
@@ -57,6 +57,7 @@
           <span>{{ new Set(Object.values(explorerStore.analysisResults.uniqueSkills).map(s => s.title)).size }} skill titles</span>
           <span>{{ explorerStore.analysisResults.totalUniqueSkills }} variants</span>
           <span>{{ explorerStore.analysisResults.totalTscs }} requirements</span>
+          <span v-if="links">{{ links }} skill links</span>
         </div>
         <a
           v-if="APP_COMMIT"
@@ -72,12 +73,12 @@
     </footer>
 
     <DataModal />
-    <AppBottomNav @open-sidebar="uiStore.setSidebarOpen(true)" />
+    <AppBottomNav :inert="drawerOpen" @open-sidebar="uiStore.setSidebarOpen(true)" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
 import { RouterView } from 'vue-router';
 
 import AppBottomNav from './components/layout/AppBottomNav.vue';
@@ -89,6 +90,7 @@ import DetailPanel from './components/detail/DetailPanel.vue';
 import { useDatasetLoader } from './composables/useDatasetLoader';
 import { useResponsiveLayout } from './composables/useResponsiveLayout';
 import { useUrlSync } from './composables/useUrlSync';
+import { skillLinks, unmatched } from './lib/skills-framework/workbench';
 import { useDatasetStore } from './stores/dataset';
 import { useExplorerStore } from './stores/explorer';
 import { useUiStore } from './stores/ui';
@@ -97,6 +99,7 @@ import { APP_AUTHOR_NAME, APP_AUTHOR_URL, APP_COMMIT, APP_COPYRIGHT_START_YEAR, 
 const datasetStore = useDatasetStore();
 const explorerStore = useExplorerStore();
 const uiStore = useUiStore();
+const drawerOpen = computed(() => uiStore.isMobile && uiStore.sidebarOpen);
 const currentYear = new Date().getFullYear();
 const copyrightYearLabel =
   currentYear === APP_COPYRIGHT_START_YEAR ? `${APP_COPYRIGHT_START_YEAR}` : `${APP_COPYRIGHT_START_YEAR} - ${currentYear}`;
@@ -104,6 +107,15 @@ const copyrightYearLabel =
 useResponsiveLayout();
 useDatasetLoader();
 useUrlSync();
+
+// Shown only when a code maps to several skills, which is when exports have more rows than requirements.
+const links = computed(() => {
+  const results = explorerStore.analysisResults;
+  if (!results) return 0;
+  const roles = Object.values(results.roles);
+  const count = skillLinks(roles);
+  return count === results.totalTscs - roles.reduce((n, role) => n + unmatched(role).length, 0) ? 0 : count;
+});
 
 let dragCounter = 0;
 
@@ -113,6 +125,7 @@ async function processFiles(files: File[]) {
   }
 
   if (await datasetStore.loadFromFiles(files)) explorerStore.resetForDatasetChange();
+  else uiStore.setDataModalOpen(true);
   uiStore.setFileSectionExpanded(false);
   uiStore.setDragActive(false);
   dragCounter = 0;

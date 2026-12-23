@@ -1,7 +1,39 @@
-import type { CompareFilter, CompareSkillRow, RoleAnalysis, SkillTsc } from './types';
+import type { CompareFilter, CompareSkillRow, GlobalSkillAnalysis, RoleAnalysis, SkillTsc } from './types';
+import { sortLevels } from './utils';
+
+export function unmatched(role: RoleAnalysis) {
+  return role.tscs.filter((t) => !t.parentSkillTitle || !t.proficiency);
+}
 
 export function incomplete(role: RoleAnalysis) {
-  return !role.tscs.length || role.tscs.some((t) => !t.parentSkillTitle || !t.proficiency);
+  return !role.tscs.length || unmatched(role).length > 0;
+}
+
+/** Too little published data to compare. A smaller gap is compared with a warning instead. */
+export function unusable(role: RoleAnalysis) {
+  return !role.tscs.length || unmatched(role).length * 2 > role.tscs.length;
+}
+
+/** Names what a comparison leaves out, for the screen and for exports. */
+export function gapNote(roles: { label: string; role: RoleAnalysis }[]) {
+  return roles
+    .filter(({ role }) => !unusable(role) && unmatched(role).length)
+    .map(({ label, role }) => `${label}: ${unmatched(role).map((t) => `${t.title} (${t.code})`).join(', ')}`)
+    .join('; ');
+}
+
+/** Requirement rows after a code that maps to several skills is repeated under each one. */
+export function skillLinks(roles: RoleAnalysis[]) {
+  return roles.reduce((total, role) => total + role.uniqueSkills.reduce((n, skill) => n + skill.tscs.length, 0), 0);
+}
+
+/** Narrows a skill to the roles in one sector or track, with only the levels those roles need. */
+export function scopeSkill(skill: GlobalSkillAnalysis, sector: string, track: string): GlobalSkillAnalysis | null {
+  if (!sector && !track) return skill;
+  const roles = skill.roles.filter((r) => (!sector || r.sector === sector) && (!track || r.track === track));
+  if (!roles.length) return null;
+  const proficiencyLevels = sortLevels(roles.flatMap((r) => r.proficiencies));
+  return { ...skill, roles, proficiencyLevels, tscs: skill.tscs.filter((t) => proficiencyLevels.includes(t.proficiency)) };
 }
 
 export function matchesComparison(row: CompareSkillRow, filter: CompareFilter) {
@@ -36,6 +68,19 @@ export function matchField(skill: SearchableSkill, query: string) {
     if (t.abilityItems.some(includes)) return 'abilities';
   }
   return '';
+}
+
+const FIELD_RANK = ['reference', 'competency', 'description', 'level description', 'knowledge', 'abilities'];
+
+/** Lower is closer: exact title, title prefix, title, then code and content. -1 means no match. */
+export function matchRank(skill: SearchableSkill, query: string) {
+  const field = matchField(skill, query);
+  if (!field) return -1;
+  const q = query.trim().toLowerCase();
+  if (!q) return 0;
+  if (field !== 'title') return 3 + FIELD_RANK.indexOf(field);
+  const title = skill.title.toLowerCase();
+  return title === q ? 0 : title.startsWith(q) ? 1 : 2;
 }
 
 export function matchesSkill(skill: SearchableSkill, query: string) {

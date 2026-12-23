@@ -14,6 +14,7 @@
         :count="rows.length"
         :roles="roles.map(r => r.label)"
         :filter="[scope, store.matrixSearchQuery.trim()].filter(Boolean).join(' · ')"
+        :note="gaps"
         :visible="() => exportRows(true)"
         :rows="exportRows"
         :details="matrixDetails"
@@ -40,7 +41,10 @@
         <label class="text-xs"><input type="checkbox" v-model="compact" /> Compact</label>
       </div>
       <p v-if="roles.some((r) => !r.available)" role="status" class="bg-amber-50 p-3">
-        Roles with incomplete mappings or missing data are marked N/A and excluded from coverage.
+        Roles with most or all of their data missing are marked N/A and excluded from coverage.
+      </p>
+      <p v-if="gaps" role="status" class="bg-amber-50 p-3">
+        Left out because they have no published skill mapping: {{ gaps }}. “—” may not be final for those roles.
       </p>
       <p v-if="!rows.length" class="p-4">No comparable variants for these roles and filters. <button v-if="store.matrixSearchQuery || scope !== 'All variants'" class="link" @click="store.matrixSearchQuery='';scope='All variants'">Clear filters</button></p>
       <div class="matrix-scroll overflow-auto">
@@ -61,7 +65,7 @@
               <td>
                 <button class="link text-left" :data-reader-key="row.skill.skillKey" data-reader-role="title" @click="store.openSkillCentricDetail(row.skill.skillKey, row.skill.title)">
                   {{ row.skill.title }}</button
-                ><small>{{ matchHint(row.skill,store.matrixSearchQuery) || row.skill.subtitle }}</small>
+                ><SkillReference :text="row.skill.subtitle" :hint="matchHint(row.skill, store.matrixSearchQuery)" />
               </td>
               <td v-for="r in visibleRoles" :key="r.key">
                 <button
@@ -99,7 +103,8 @@ import { computed, ref, watch, toRefs } from 'vue';
 import { useExplorerStore } from '../../stores/explorer';
 import { useUiStore } from '../../stores/ui';
 import { formatRoleLabel } from '../../lib/skills-framework/utils';
-import { matchHint, incomplete, matchesSkill } from '../../lib/skills-framework/workbench';
+import SkillReference from '../ui/SkillReference.vue';
+import { gapNote, matchHint, unusable, matchesSkill } from '../../lib/skills-framework/workbench';
 import { roleRequirements, skillCodes } from '../../lib/skills-framework/report';
 import LevelMark from '../ui/LevelMark.vue';
 import ReportActions from '../ui/ReportActions.vue';
@@ -118,10 +123,11 @@ const roles = computed(
         name: role.role,
         context: [role.track, role.sector].filter(Boolean).join(' · '),
         label: formatRoleLabel(role),
-        available: !incomplete(role),
+        available: !unusable(role),
       };
     }) ?? [],
 );
+const gaps = computed(() => gapNote(roles.value.map((r) => ({ label: r.label, role: results.value!.roles[r.key] }))));
 const visibleRoles = computed(() => roles.value.slice(start.value, start.value + 20));
 const rows = computed(() => {
   const available = new Set(roles.value.filter((r) => r.available).map((r) => r.key));

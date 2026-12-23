@@ -7,10 +7,11 @@
         <h2>Skill index</h2>
         <p>
           {{ filteredSkills.length.toLocaleString() }} {{ filteredSkills.length === 1 ? 'variant' : 'variants' }} · {{ scope }}
+          <button v-if="narrowed" class="link" @click="clearScope">Show all sectors</button>
         </p>
       </div>
       <ReportActions name="Skills" :count="filteredSkills.length" :roles="reportRoles"
-        :filter="debouncedSkillQuery.trim()" :rows="skillRows" :details="skillDetails" :json="copyPayload" />
+        :filter="[narrowed && scope, debouncedSkillQuery.trim()].filter(Boolean).join(' · ')" :rows="skillRows" :details="skillDetails" :json="copyPayload" />
     </div>
     <div class="index-tools">
       <label class="find"
@@ -93,11 +94,11 @@
           @keydown.up.self.prevent="move(index, -1)"
         >
           <td>
-            <div class="ellipsis title-cell" :title="skill.title">{{ skill.title }}</div>
-            <small v-if="!wide || !single" class="ellipsis" :title="skill.subtitle">{{ matchHint(skill,debouncedSkillQuery) || skill.subtitle }}</small>
+            <button class="row-title ellipsis title-cell" tabindex="-1">{{ skill.title }}</button>
+            <SkillReference v-if="!wide || !single" :text="skill.subtitle" :hint="matchHint(skill, debouncedSkillQuery)" />
           </td>
           <td v-if="wide">
-            <div v-if="single" class="ellipsis" :title="skill.subtitle">{{ matchHint(skill,debouncedSkillQuery) || skill.subtitle }}</div>
+            <SkillReference v-if="single" :text="skill.subtitle" :hint="matchHint(skill, debouncedSkillQuery)" />
             <div v-else class="role-cell">
               <span class="ellipsis" :title="skill.roles[0]?.name">{{ skill.roles[0]?.name }}</span>
               <small v-if="skill.roles.length > 1">+{{ skill.roles.length - 1 }} more</small>
@@ -119,6 +120,7 @@
                 size="sm"
                 :text="() => delimited(requirements([skill]), '\t')"
                 tooltip="Copy skill requirements"
+                :label="'Copy requirements for ' + skill.title"
               />
               <button title="Open full skill" :aria-label="'Expand ' + skill.title" @click="open(skill, true)">
                 <Maximize2 :size="15" />
@@ -128,7 +130,7 @@
         </tr>
       </template>
     </UiVirtualTable>
-    <p v-else class="empty-results">No skills match “{{ debouncedSkillQuery }}”. <button class="link" @click="skillInput=''">Clear search</button></p>
+    <p v-else class="empty-results">No skills match{{ debouncedSkillQuery ? ` “${debouncedSkillQuery}”` : '' }} in {{ scope }}. <button v-if="debouncedSkillQuery" class="link" @click="skillInput=''">Clear search</button> <button v-if="narrowed" class="link" @click="clearScope">Show all sectors</button></p>
   </section>
 </template>
 
@@ -137,7 +139,8 @@ import ReportActions from '../ui/ReportActions.vue';
 import { buildAnalysis } from '../../lib/skills-framework/analysis';
 import { preloadedDatasetRepository } from '../../lib/skills-framework/preloadedRepository';
 import { delimited, requirements, roleRequirements, skillCodes } from '../../lib/skills-framework/report';
-import { matchHint, matchesSkill } from '../../lib/skills-framework/workbench';
+import SkillReference from '../ui/SkillReference.vue';
+import { matchHint, matchRank, scopeSkill } from '../../lib/skills-framework/workbench';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
 import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, Maximize2, Search } from 'lucide-vue-next';
@@ -170,7 +173,17 @@ const results = computed(() => (showAllSkills.value ? datasetStore.globalSkillsR
 const loadingState = computed(
   () => explorerStore.isAnalysisLoading || (showAllSkills.value && datasetStore.isGlobalSkillsLoading),
 );
-const allSkills = computed(() => results.value?.uniqueSkillKeys.map((skillKey) => results.value!.uniqueSkills[skillKey]) ?? []);
+// With no roles selected, the sector and track filters narrow the index itself.
+const narrowed = computed(() => showAllSkills.value && !!(explorerStore.sectorFilter || explorerStore.trackFilter));
+const allSkills = computed(() => {
+  const list = results.value?.uniqueSkillKeys.map((skillKey) => results.value!.uniqueSkills[skillKey]) ?? [];
+  if (!narrowed.value) return list;
+  return list.flatMap((skill) => scopeSkill(skill, explorerStore.sectorFilter, explorerStore.trackFilter) ?? []);
+});
+function clearScope() {
+  explorerStore.setSectorFilter('');
+  explorerStore.trackFilter = '';
+}
 
 const table = ref<InstanceType<typeof UiVirtualTable>>();
 const density = computed({
@@ -183,6 +196,8 @@ const scope = computed(() => {
   const role = single.value && datasetStore.roleByKey[explorerStore.selectedRoleKeys[0]];
   return role
     ? formatRoleLabel(role)
+    : narrowed.value
+      ? [explorerStore.trackFilter, explorerStore.sectorFilter].filter(Boolean).join(' · ')
     : showAllSkills.value
       ? 'All roles'
       : explorerStore.selectedRoleKeys.length + ' selected roles';
@@ -221,9 +236,11 @@ function highest(skill: GlobalSkillAnalysis) {
 const filteredSkills = computed(() => {
   const query = debouncedSkillQuery.value.trim().toLowerCase();
 
-  const list = allSkills.value.filter((skill) => matchesSkill(skill, query));
+  const ranked = allSkills.value.map((skill) => ({ skill, rank: matchRank(skill, query) })).filter((r) => r.rank >= 0);
   const key = sortKey.value;
-  if (!key) return list;
+  // Closest match first, keeping the framework order within each rank.
+  if (!key) return (query ? ranked.sort((a, b) => a.rank - b.rank) : ranked).map((r) => r.skill);
+  const list = ranked.map((r) => r.skill);
   const direction = descending.value ? -1 : 1;
   return list.sort((a, b) => {
     const diff =
@@ -256,7 +273,7 @@ function move(index: number, offset: number) {
   open(skill);
   table.value?.reveal(index + offset, true);
 }
-watch(debouncedSkillQuery, () => {
+watch([debouncedSkillQuery, narrowed, scope], () => {
   if (current.value === -1 && explorerStore.detail.kind === 'skill-centric') explorerStore.closeDetail();
   void nextTick(() => table.value?.reveal(0));
 });
@@ -278,8 +295,10 @@ watch(height, (next, prev) => {
   }
 });
 
-const reportRoles = computed(() => results.value?.roleKeys.map(key =>
-  formatRoleLabel(results.value!.roles[key] ?? datasetStore.roleByKey[key])) ?? []);
+const reportRoles = computed(() => results.value?.roleKeys.map(key => results.value!.roles[key] ?? datasetStore.roleByKey[key])
+  .filter(role => !narrowed.value || ((!explorerStore.sectorFilter || role.sector === explorerStore.sectorFilter) &&
+    (!explorerStore.trackFilter || role.track === explorerStore.trackFilter)))
+  .map(formatRoleLabel) ?? []);
 function skillRows() {
   return [
     ['Skill', 'Codes', 'Roles', 'Levels'],

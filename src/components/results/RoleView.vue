@@ -8,7 +8,7 @@
     <div class="view-title">
       <div>
         <h2>Role directory</h2>
-        <p>{{ directory.length.toLocaleString() }} roles across {{ new Set(directory.map((r) => r.sector)).size }} sectors</p>
+        <p>{{ directory.length.toLocaleString() }} {{ directory.length === 1 ? 'role' : 'roles' }} across {{ directorySectors }} {{ directorySectors === 1 ? 'sector' : 'sectors' }}</p>
       </div>
       <input
         v-if="!uiStore.sidebarOpen"
@@ -55,7 +55,7 @@
     <div class="view-title">
       <div>
         <h2>{{ activeRole.role }}</h2>
-        <p>{{ activeRole.sector }} · {{ activeRole.track }} · {{ activeRole.tscs.length }} requirements</p>
+        <p>{{ activeRole.sector }} · {{ activeRole.track }} · {{ activeRole.tscs.length }} requirements{{ links === activeRole.tscs.length - unmatched(activeRole).length ? '' : ` · ${links} skill links` }}</p>
       </div>
       <ReportActions name="Role" :count="filteredSkills.length + unmapped.length"
         :roles="[formatRoleLabel(activeRole)]" :filter="skillQuery.trim()" :rows="roleRows" :details="roleDetails" />
@@ -148,9 +148,9 @@
             @click="openDetail(skill.skillKey, skill.title, activeRoleKey)"
           >
             <td>
-              <div class="font-medium text-[var(--text-primary)]">{{ skill.title }}</div>
+              <button class="row-title font-medium text-[var(--text-primary)]" tabindex="-1">{{ skill.title }}</button>
               <small class="mobile-context" v-if="skill.isEmerging || skill.isCasl">{{ [skill.isEmerging ? 'Emerging' : '',skill.isCasl ? 'CASL' : ''].filter(Boolean).join(' · ') }}</small>
-              <div v-if="skill.subtitle" class="text-xs text-[var(--text-muted)]">{{ matchHint(skill,skillQuery) || skill.subtitle }}</div>
+              <SkillReference v-if="skill.subtitle" :text="skill.subtitle" :hint="matchHint(skill, skillQuery)" />
             </td>
             <td>
               <span class="inline-flex items-center gap-1.5">
@@ -183,7 +183,7 @@
       </UiVirtualTable>
 
       <div
-        v-if="!filteredSkills.length && !incomplete(activeRole)"
+        v-if="!filteredSkills.length && !unmapped.length && activeRole.tscs.length"
         class="border-t border-[var(--border-default)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]"
       >
         No skills match this filter. <button class="link" @click="skillQuery=''">Clear search</button>
@@ -198,7 +198,8 @@ import DensityControl from '../ui/DensityControl.vue';
 import LevelMark from '../ui/LevelMark.vue';
 import ReportActions from '../ui/ReportActions.vue';
 import { roleRequirements, skillCodes } from '../../lib/skills-framework/report';
-import { matchHint, matchesSkill, incomplete } from '../../lib/skills-framework/workbench';
+import SkillReference from '../ui/SkillReference.vue';
+import { matchHint, matchesSkill, incomplete, skillLinks, unmatched } from '../../lib/skills-framework/workbench';
 import { computed, ref, watch } from 'vue';
 import { Info } from 'lucide-vue-next';
 
@@ -231,6 +232,7 @@ const activeRole = computed(() => {
 
   return results.value.roles[explorerStore.activeRoleKey] ?? null;
 });
+const links = computed(() => (activeRole.value ? skillLinks([activeRole.value]) : 0));
 const analyzedRoleOptions = computed(() =>
   (
     results.value?.roleKeys.map((roleKey) => ({
@@ -297,6 +299,7 @@ const directory = computed(() =>
       [r.role, r.sector, r.track].join(' ').toLowerCase().includes(explorerStore.roleSearchQuery.trim().toLowerCase()),
   ),
 );
+const directorySectors = computed(() => new Set(directory.value.map((r) => r.sector)).size);
 function inspect(key: string) {
   explorerStore.setSelection([key]);
   void explorerStore.runAnalysis(datasetStore.dataset);

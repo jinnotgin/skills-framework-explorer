@@ -5,6 +5,7 @@ import {
   createNormalizedDataset,
   detectWorkbookTypeFromWorkbook,
 } from './parser';
+import { uploadProblem } from './workbookSchema';
 import type {
   NormalizedDataset,
   WorkbookKind,
@@ -55,10 +56,7 @@ async function parseFiles(files: File[]) {
   const workbooks: Partial<Record<WorkbookKind, XLSX.WorkBook>> = {};
   const workbookStatus = emptyWorkbookStatus();
   const xlsxFiles = files.filter((file) => file.name.toLowerCase().endsWith('.xlsx'));
-
-  if (!xlsxFiles.length) {
-    throw new Error('Select at least one XLSX workbook.');
-  }
+  const rejected = files.filter((file) => !xlsxFiles.includes(file)).map((file) => file.name);
 
   report(`Preparing ${xlsxFiles.length} workbook${xlsxFiles.length === 1 ? '' : 's'} for processing.`, 5);
 
@@ -69,7 +67,13 @@ async function parseFiles(files: File[]) {
     const buffer = await file.arrayBuffer();
     report(`Parsing workbook structure for ${file.name}.`, basePercent + 5);
 
-    const workbook = XLSX.read(buffer, { type: 'array' });
+    let workbook: XLSX.WorkBook;
+    try {
+      workbook = XLSX.read(buffer, { type: 'array' });
+    } catch {
+      rejected.push(file.name);
+      continue;
+    }
     const kind = detectWorkbookTypeFromWorkbook(workbook);
 
     if (kind) {
@@ -77,9 +81,13 @@ async function parseFiles(files: File[]) {
       workbookStatus[kind] = { loaded: true, filename: file.name };
       report(`Detected ${file.name} as a required workbook.`, basePercent + 10);
     } else {
+      rejected.push(file.name);
       report(`Skipped ${file.name}; it does not match a required workbook shape.`, basePercent + 10);
     }
   }
+
+  const problem = uploadProblem(Object.keys(workbooks) as WorkbookKind[], rejected);
+  if (problem) throw new Error(problem);
 
   report('Extracting workbook sheets.', 65);
   const rawData = extractWorkbooks(XLSX, workbooks);

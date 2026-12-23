@@ -2,12 +2,12 @@ import { mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import CompareView from '../../src/components/results/CompareView.vue';
 import { useExplorerStore } from '../../src/stores/explorer';
-import { normalizeWorkbookRows } from '../../src/lib/skills-framework/workbookSchema';
+import { normalizeWorkbookRows, uploadProblem } from '../../src/lib/skills-framework/workbookSchema';
 import { describe, expect, it } from 'vitest';
 import { buildAnalysis, buildCompareRows } from '../../src/lib/skills-framework/analysis';
 import { createNormalizedDataset } from '../../src/lib/skills-framework/parser';
 import { delimited, requirements } from '../../src/lib/skills-framework/report';
-import { incomplete, matchesComparison, matchesSkill } from '../../src/lib/skills-framework/workbench';
+import { gapNote, incomplete, matchRank, matchesComparison, matchesSkill, scopeSkill, skillLinks, unusable } from '../../src/lib/skills-framework/workbench';
 import { formatRoleLabel, sortLevels } from '../../src/lib/skills-framework/utils';
 
 const roles = ['A', 'B', 'C', 'D', 'E'].map((Sector) => ({ Sector, Track: 'Production', 'Job Role': 'Production Manager' }));
@@ -32,6 +32,35 @@ describe('workbench accuracy', () => {
     expect(matchesComparison(row, 'levels')).toBe(true);
     expect(matchesComparison(row, 'higher')).toBe(false);
     expect(matchesComparison(row, 'equal')).toBe(false);
+  });
+  it('compares a role with a small gap and names what is left out', () => {
+    const [mapped] = results.roles[keys[0]].tscs;
+    const gap = { ...mapped, title: 'Portfolio Craft', code: 'XYZ', parentSkillTitle: '' };
+    const small = { ...results.roles[keys[0]], tscs: [mapped, mapped, gap] };
+    expect([incomplete(small), unusable(small)]).toEqual([true, false]);
+    expect(gapNote([{ label: 'Role A', role: small }])).toBe('Role A: Portfolio Craft (XYZ)');
+    expect(unusable({ ...small, tscs: [mapped, gap, gap] })).toBe(true);
+    expect(unusable({ ...small, tscs: [] })).toBe(true);
+  });
+  it('ranks an exact title above prefixes, partial titles and content', () => {
+    const skill = (title: string, description = '') => ({ title, subtitle: '', description, tscs: [] });
+    const list = [skill('Influence', 'negotiation'), skill('Business Negotiation'), skill('Negotiation Skills'), skill('Negotiation'), skill('Other')];
+    expect(list.map((s) => matchRank(s, ' Negotiation '))).toEqual([5, 2, 1, 0, -1]);
+  });
+  it('narrows a skill to the levels its scoped roles require', () => {
+    const skill = results.uniqueSkills[results.uniqueSkillKeys[0]];
+    const scoped = scopeSkill(skill, 'C', '')!;
+    expect(scoped.roles.map((r) => r.sector)).toEqual(['C']);
+    expect(scoped.proficiencyLevels).toEqual(['3']);
+    expect(scoped.tscs.every((t) => t.proficiency === '3')).toBe(true);
+    expect(scopeSkill(skill, 'E', '')).toBeNull();
+  });
+  it('says which upload was rejected and which workbooks are missing', () => {
+    expect(uploadProblem(['framework', 'tscMap', 'unique'], ['notes.xlsx'])).toBe('');
+    const message = uploadProblem(['framework'], ['notes.xlsx']);
+    expect(message).toContain('“notes.xlsx”');
+    expect(message).toContain('Unique skills list');
+    expect(message).not.toContain('Skills framework dataset');
   });
   it('separates directional differences, equality and missing requirements', () => {
     expect(matchesComparison(compare(0, 2), 'higher')).toBe(true);
@@ -81,6 +110,7 @@ describe('quarterly release schema', () => {
     });
     const result = buildAnalysis(createNormalizedDataset(normalized), [keys[0]])!;
     expect(result.totalTscs).toBe(1);
+    expect(skillLinks(Object.values(result.roles))).toBe(2);
     const skills = result.roles[keys[0]].uniqueSkills;
     expect(skills.map((s) => s.title)).toEqual(['First', 'Second']);
     expect(skills[0].isCasl).toBe(true);

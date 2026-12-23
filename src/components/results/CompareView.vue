@@ -31,6 +31,7 @@
         :count="filteredRows.length"
         :roles="[role1Label, role2Label]"
         :filter="[filters.find(f => f.value === explorerStore.compareFilter)?.label, query.trim(), explorerStore.compareShowDescriptions && 'Descriptions'].filter(Boolean).join(' · ')"
+        :note="gaps"
         :rows="comparisonRows"
         :details="comparisonDetails"
       />
@@ -101,15 +102,19 @@
     </section>
 
     <p v-if="unavailable" class="bg-amber-50 p-3" role="status">
-      Comparison unavailable. Missing requirements or mappings for {{ unavailable }}.
+      Comparison unavailable. Most or all published requirements are missing or unmatched for {{ unavailable }}.
     </p>
-    <section v-else class="table-shell overflow-visible">
+    <p v-if="!unavailable && gaps" class="gap-note" role="status">
+      <strong>Some requirements have no published skill mapping and are left out.</strong> {{ gaps }}. “No assignment” may not be
+      final for that role.
+    </p>
+    <section v-if="!unavailable" class="table-shell overflow-visible">
       <table class="compare-table comparison">
         <thead>
           <tr>
             <th>Skill</th>
-            <th>{{ uiStore.isMobile && role1 ? results.roles[role1].role : role1Label }}</th>
-            <th>{{ uiStore.isMobile && role2 ? results.roles[role2].role : role2Label }}</th>
+            <th :title="role1Label"><span class="role-head">{{ uiStore.isMobile && role1 ? results.roles[role1].role : role1Label }}</span></th>
+            <th :title="role2Label"><span class="role-head">{{ uiStore.isMobile && role2 ? results.roles[role2].role : role2Label }}</span></th>
             <th class="gap-col">Difference</th>
           </tr>
         </thead>
@@ -128,8 +133,8 @@
             @click="openCompareDetail(row.skillKey, row.title)"
           >
             <td>
-              <div class="font-medium text-[var(--text-primary)]">{{ row.title }}</div><small class="mobile-gap">{{ differenceLabel(row) }}</small>
-              <div v-if="row.subtitle" class="row-ref">{{ searchHint(row) || row.subtitle }}</div>
+              <button class="row-title font-medium text-[var(--text-primary)]" tabindex="-1">{{ row.title }}</button><small class="mobile-gap">{{ differenceLabel(row) }}</small>
+              <SkillReference v-if="row.subtitle" class="row-ref" :text="row.subtitle" :hint="searchHint(row) || undefined" />
             </td>
             <td>
               <div v-if="row.skill1" class="space-y-2">
@@ -171,7 +176,8 @@
 import { useReaderRows } from '../../composables/useReaderRows';
 import ReportActions from '../ui/ReportActions.vue';
 import { roleRequirements, skillCodes } from '../../lib/skills-framework/report';
-import { differenceLabel, matchHint, incomplete, matchesComparison, matchesSkill } from '../../lib/skills-framework/workbench';
+import SkillReference from '../ui/SkillReference.vue';
+import { differenceLabel, gapNote, matchHint, unusable, matchesComparison, matchesSkill } from '../../lib/skills-framework/workbench';
 import { computed, ref, watch } from 'vue';
 import DensityControl from '../ui/DensityControl.vue';
 import LevelMark from '../ui/LevelMark.vue';
@@ -238,9 +244,17 @@ const unavailable = computed(() =>
   [role1.value, role2.value]
     .flatMap((key) => {
       const role = key && results.value?.roles[key];
-      return role && incomplete(role) ? [formatRoleLabel(role)] : [];
+      return role && unusable(role) ? [formatRoleLabel(role)] : [];
     })
     .join(', '),
+);
+const gaps = computed(() =>
+  gapNote(
+    [role1.value, role2.value].flatMap((key) => {
+      const role = key && results.value?.roles[key];
+      return role ? [{ label: formatRoleLabel(role), role }] : [];
+    }),
+  ),
 );
 const query = ref('');
 const searchedRows = computed(() => compareRows.value.filter(row => !query.value.trim() ||
@@ -385,9 +399,16 @@ function openCompareDetail(skillKey: string, skillTitle: string) {
 .gap-label,.mobile-gap {font-weight:600;color:var(--primary-strong);font-size:12px;}
 .equal :is(.gap-label,.mobile-gap) {color:var(--text-muted);font-weight:400}
 .mobile-gap {display:none}
-.row-ref {font-size:11px;color:var(--text-muted)}
+.gap-note {
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: #fff8e6;
+  color: #6b4a00;
+  line-height: 1.5;
+}
 .comparison th:first-child {width:36%}
 .gap-col {width:145px}
+.role-head {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.35}
 @container (max-width:740px) {
   .gap-col {display:none}
   .mobile-gap {display:block;font-size:11px}
@@ -405,10 +426,12 @@ function openCompareDetail(skillKey: string, skillTitle: string) {
 @container (max-width: 540px) {
   .pair {gap:4px;padding:6px}
   .role-choice {display:flex;gap:4px;padding:4px;min-height:42px;}
-  .role-choice strong {font-size:11px;line-height:1.2;display:block}
+  .role-choice strong {font-size:11px;line-height:1.2}
   .role-choice small,.details-toggle span,.role-choice svg,.filter-choice svg:first-of-type {display:none}
   .role-number {width:18px;height:22px;flex:none}
   .comparison-tools {padding:6px;gap:5px}
+  .role-choice strong,.comparison th {overflow:hidden}
+  .role-choice strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .quick-filters button,.filter-choice {padding:5px;font-size:11px;}
   .compare-search {flex:1 1 72%; max-width:none;}
 }

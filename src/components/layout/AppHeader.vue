@@ -16,7 +16,7 @@
     <TermsHelp />
     <button class="source" @click="$emit('openDataModal')">
       <Database :size="15" />{{ data.isPreloading ? 'Loading' : data.importMode === 'preloaded' ? 'Bundle' : 'Data' }}
-      <span class="hidden sm:inline">{{ data.importMode === 'upload' ? 'Uploaded' : data.generatedAt.slice(0, 10) }}</span>
+      <span class="hidden sm:inline">{{ data.importMode === 'upload' ? 'Uploaded' : data.generatedAt && 'built ' + data.generatedAt.slice(0, 10) }}</span>
     </button>
   </header>
 </template>

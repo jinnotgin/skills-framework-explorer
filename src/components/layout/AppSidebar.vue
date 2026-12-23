@@ -1,9 +1,9 @@
 <template>
-  <aside v-show="ui.sidebarOpen" class="catalog" aria-label="Role selection">
+  <aside v-show="ui.sidebarOpen" class="catalog" aria-label="Role selection" :role="ui.isMobile ? 'dialog' : undefined" :aria-modal="ui.isMobile || undefined">
     <div class="grid grid-cols-[minmax(0,1fr)] gap-2 border-b p-3">
       <div class="flex items-center justify-between">
         <strong class="flex items-center gap-2"><ListFilter :size="16" />Role filters</strong>
-        <button class="icon-btn close" aria-label="Close role panel" @click="ui.setSidebarOpen(false)"><X :size="16" /></button>
+        <button ref="closeButton" class="icon-btn close" aria-label="Close role panel" @click="ui.setSidebarOpen(false)"><X :size="16" /></button>
       </div>
       <label class="find"
         ><Search :size="15" /><input
@@ -126,6 +126,20 @@ const ui = useUiStore(),
 const router = useRouter(),
   route = useRoute();
 const search = ref<HTMLInputElement>();
+const closeButton = ref<HTMLButtonElement>();
+let opener: HTMLElement | null = null;
+// On a phone the panel is a drawer over the page, so focus moves in and back out.
+watch(
+  () => ui.sidebarOpen,
+  async (open) => {
+    if (!ui.isMobile) return;
+    if (open) opener = document.activeElement as HTMLElement | null;
+    await nextTick();
+    if (open) closeButton.value?.focus();
+    else opener?.focus();
+  },
+  { flush: 'sync' },
+);
 const track = computed({
   get: () => store.trackFilter,
   set: (v) => {

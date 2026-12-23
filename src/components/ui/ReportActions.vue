@@ -10,6 +10,8 @@
           {{ roles.length === 1 ? 'role' : 'roles' }}</strong
         >
         <small>{{ filter || 'All results' }}{{ name === 'Matrix' ? ' · All pages' : '' }}</small>
+        <small>Full requirements repeat a code under each skill it maps to.</small>
+        <small v-if="note">Left out, no published mapping: {{ note }}</small>
       </div>
       <button @click="download('Excel')"><FileSpreadsheet />Excel · Summary + requirements</button>
       <button @click="download('Summary')"><FileText />CSV · Summary</button>
@@ -32,6 +34,7 @@ const props = defineProps<{
   count: number;
   roles: string[];
   filter: string;
+  note?: string;
   rows: () => string[][];
   details: () => string[][] | Promise<string[][]>;
   visible?: () => string[][];
@@ -80,6 +83,7 @@ async function download(format: 'Excel' | 'Summary' | 'Requirements' | 'Copy' | 
       filter: props.filter || 'All results',
       date: new Date().toISOString().slice(0, 10),
       source,
+      note: props.note,
     };
     if (format === 'Copy' || format === 'Details' || format === 'JSON') {
       const text =
@@ -105,6 +109,7 @@ async function download(format: 'Excel' | 'Summary' | 'Requirements' | 'Copy' | 
           ['Export date (UTC)', scope.date],
           ['Dataset', source],
           ['Filter', scope.filter],
+          ...(scope.note ? [['Left out (no published mapping)', scope.note]] : []),
           ...scope.roles.map((role, i) => ['Role ' + (i + 1), role]),
         ]),
         'Scope',

@@ -128,6 +128,7 @@ import ResizeGrip from '../ui/ResizeGrip.vue';
 import { useRoute } from 'vue-router';
 
 import { compareTscEntries, comparisonSubtitle } from '../../lib/skills-framework/analysis';
+import { scopeSkill } from '../../lib/skills-framework/workbench';
 import { formatLevelHeading, formatLevelSummary, formatRoleLabel, sortLevels } from '../../lib/skills-framework/utils';
 import { useDatasetStore } from '../../stores/dataset';
 import { useExplorerStore } from '../../stores/explorer';
@@ -220,7 +221,11 @@ const skillCentricDetail = computed(() => {
     return null;
   }
 
-  const skill = analysisResults.value.uniqueSkills[detail.value.skillKey];
+  const whole = analysisResults.value.uniqueSkills[detail.value.skillKey];
+  const skill =
+    whole && route.path === '/skills' && !explorerStore.selectedRoleKeys.length
+      ? scopeSkill(whole, explorerStore.sectorFilter, explorerStore.trackFilter)
+      : whole;
   if (!skill) {
     return null;
   }

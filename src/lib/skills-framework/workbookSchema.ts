@@ -1,4 +1,4 @@
-import type { DatasetRawData, RawRow } from './types';
+import type { DatasetRawData, RawRow, WorkbookKind } from './types';
 
 // Both the Q3 2026 workbooks and earlier releases are accepted.
 export const sheetNames = {
@@ -42,4 +42,23 @@ export function normalizeWorkbookRows(data: DatasetRawData) {
     };
   });
   return { ...data, uniqueSkillsList, tscToUnique };
+}
+
+const workbookNames: Record<WorkbookKind, string> = {
+  framework: 'Skills framework dataset',
+  tscMap: 'TSC to unique skills mapping',
+  unique: 'Unique skills list',
+};
+
+/** Says which file was not usable and what is still needed, or '' when all three workbooks were found. */
+export function uploadProblem(found: WorkbookKind[], rejected: string[]) {
+  const missing = (Object.keys(workbookNames) as WorkbookKind[]).filter((kind) => !found.includes(kind));
+  if (!missing.length) return '';
+  const files = rejected.map((name) => `“${name}”`).join(', ');
+  return [
+    files && `${files} ${rejected.length === 1 ? 'is not a' : 'are not'} recognised SkillsFuture ${rejected.length === 1 ? 'workbook' : 'workbooks'}.`,
+    `Upload all three together. Still needed: ${missing.map((kind) => workbookNames[kind]).join(', ')}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }

@@ -88,6 +88,8 @@ export function useUrlSync() {
       if (explorerStore.skillSearchQuery) {
         query.q = explorerStore.skillSearchQuery;
       }
+      if (explorerStore.trackFilter) query.track = explorerStore.trackFilter;
+      if (explorerStore.sectorFilter) query.sector = explorerStore.sectorFilter;
     }
 
     const detail = explorerStore.detail;
@@ -172,14 +174,15 @@ export function useUrlSync() {
         }
         if (restore || incomingQuery.order) explorerStore.matrix.reverse = incomingQuery.order === 'desc';
       }
-      if (restore && incomingRouteName === 'roles') {
+      const usesRoleFilters = incomingRouteName === 'roles' || incomingRouteName === 'skills';
+      if (restore && usesRoleFilters) {
         explorerStore.trackFilter = '';
         explorerStore.setSectorFilter('');
       }
-      if (incomingRouteName === 'roles' && typeof incomingQuery.track === 'string') {
+      if (usesRoleFilters && typeof incomingQuery.track === 'string') {
         explorerStore.trackFilter = incomingQuery.track;
       }
-      if (typeof incomingQuery.sector === 'string' && incomingRouteName === 'roles') {
+      if (typeof incomingQuery.sector === 'string' && usesRoleFilters) {
         explorerStore.setSectorFilter(incomingQuery.sector);
       }
 

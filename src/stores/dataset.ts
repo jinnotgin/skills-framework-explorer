@@ -33,6 +33,7 @@ interface DatasetState {
   workbookStatus: Record<WorkbookKind, WorkbookStatus>;
   uploadProgress: WorkbookProcessingProgress;
   error: string;
+  uploadError: string;
   rolesCatalog: RoleSummary[];
   roleByKey: Record<RoleKey, RoleSummary>;
   sectorsCatalog: string[];
@@ -96,6 +97,7 @@ export const useDatasetStore = defineStore('dataset', {
     workbookStatus: emptyWorkbookStatus(),
     uploadProgress: { message: '', percent: null },
     error: '',
+    uploadError: '',
     rolesCatalog: [],
     roleByKey: {},
     sectorsCatalog: [],
@@ -225,7 +227,7 @@ export const useDatasetStore = defineStore('dataset', {
     },
     async loadFromFiles(files: File[]) {
       this.isLoading = true;
-      this.error = '';
+      this.uploadError = '';
       this.uploadProgress = { message: 'Starting workbook processing.', percent: 0 };
 
       try {
@@ -235,7 +237,7 @@ export const useDatasetStore = defineStore('dataset', {
         this.setDataset(dataset, 'upload', workbookStatus);
         return dataset;
       } catch (error) {
-        this.error = error instanceof Error ? error.message : 'Failed to parse uploaded workbooks';
+        this.uploadError = error instanceof Error ? error.message : 'Failed to parse uploaded workbooks';
         return null;
       } finally {
         this.isLoading = false;
