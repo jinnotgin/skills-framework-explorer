@@ -1,6 +1,6 @@
 <template>
   <aside v-show="ui.sidebarOpen" class="catalog" aria-label="Role selection">
-    <div class="grid gap-2 border-b p-3">
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-2 border-b p-3">
       <div class="flex items-center justify-between">
         <strong class="flex items-center gap-2"><ListFilter :size="16" />Role filters</strong>
         <button class="icon-btn close" aria-label="Close role panel" @click="ui.setSidebarOpen(false)"><X :size="16" /></button>
@@ -33,7 +33,8 @@
       <ul v-if="store.hasSelection && !selectedOnly" class="chips" aria-label="Selected roles">
         <li v-for="role in selected.slice(0, 4)" :key="role.key" :title="formatRoleLabel(role)">
           <span>{{ role.role }}</span>
-          <button :aria-label="'Remove ' + role.role + ' from selection'" @click="toggle(role.key)"><X :size="13" /></button>
+          <small v-if="chipContext(role)">{{ chipContext(role) }}</small>
+          <button :aria-label="'Remove ' + formatRoleLabel(role) + ' from selection'" @click="toggle(role.key)"><X :size="13" /></button>
         </li>
         <li v-if="selected.length > 4"><button class="more" @click="selectedOnly = true">+{{ selected.length - 4 }} more</button></li>
       </ul>
@@ -135,6 +136,12 @@ const selectedOnly = ref(false),
   limit = ref(100),
   message = ref('');
 const selected = computed(() => store.selectedRoleKeys.map((k) => data.roleByKey[k]).filter(Boolean));
+// Many roles share a name. Add only the detail that tells the selected ones apart.
+function chipContext(role: (typeof data.roles)[number]) {
+  const same = selected.value.filter((r) => r.role === role.role);
+  if (same.length < 2) return '';
+  return same.filter((r) => r.sector === role.sector).length > 1 ? role.track : role.sector;
+}
 const cleared = ref<string[]>([]);
 function clear() {
   cleared.value = [...store.selectedRoleKeys];
@@ -305,13 +312,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', shortcut));
   color: var(--primary-strong);
   font-weight: 550;
 }
-.chips span {
-  padding-left: 9px;
+.chips span,
+.chips small {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.chips span {
+  padding-left: 9px;
+}
+.chips small {
+  flex: 0 1 auto;
+  max-width: 55%;
+  padding-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+}
 .chips button {
+  flex: none;
   display: grid;
   place-items: center;
   min-width: 28px;

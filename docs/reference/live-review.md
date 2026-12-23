@@ -17,4 +17,4 @@ The review did not exercise workspace changes, workbook uploads, screen readers,
 
 ## Outcome
 
-All eight acceptance checks were implemented and rechecked in a browser at 1440 × 900 and 390 × 844. A measured first-load progress bar was added at the same time. The exclusions above still apply.
+All eight acceptance checks were implemented and rechecked in a browser at 1440 × 900 and 390 × 844. A second independent review then found gaps in three of them: chips overflowed or looked identical for long and shared role names (since fixed), match reasons hide the variant's sector and code, and some phone controls are still small. A measured first-load progress bar was added at the same time. The exclusions above still apply.
