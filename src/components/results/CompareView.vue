@@ -363,8 +363,8 @@ function requirementRows() {
   width: 160px;
 }
 .find {
-  flex: 0 1 300px;
-  min-width: 170px;
+  flex: 1 1 170px;
+  max-width: 300px;
 }
 .width {
   display: flex;
@@ -384,6 +384,7 @@ th button {
 @media (max-width: 1023px) {
   .find {
     flex: 1 1 60%;
+    max-width: none;
   }
   .width {
     display: none;
