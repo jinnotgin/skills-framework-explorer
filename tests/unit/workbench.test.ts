@@ -1,3 +1,7 @@
+import { mount } from '@vue/test-utils';
+import { createPinia } from 'pinia';
+import CompareView from '../../src/components/results/CompareView.vue';
+import { useExplorerStore } from '../../src/stores/explorer';
 import { normalizeWorkbookRows } from '../../src/lib/skills-framework/workbookSchema';
 import { describe, expect, it } from 'vitest';
 import { buildAnalysis, buildCompareRows } from '../../src/lib/skills-framework/analysis';
@@ -101,4 +105,26 @@ describe('quarterly release schema', () => {
     expect(result.totalUniqueSkills).toBe(0);
     expect(incomplete(result.roles[keys[0]])).toBe(true);
   });
+});
+
+it('keeps one comparison filter active when switching roles and toggling descriptions', async () => {
+  const pinia = createPinia();
+  const store = useExplorerStore(pinia);
+  await store.runAnalysis(data, keys.slice(0, 3));
+  store.setCompareFilter('levels');
+  const view = mount(CompareView, { global: { plugins: [pinia] } });
+  const filter = view.get<HTMLSelectElement>('select[aria-label="Filter comparison"]');
+  expect(filter.element.value).toBe('levels');
+  expect(filter.findAll('option')).toHaveLength(9);
+  await filter.setValue('equal');
+  expect(view.text()).toContain('0 of 1 shown');
+  await view.get('[aria-label="Swap roles"]').trigger('click');
+  expect(store.compareSelection).toEqual({ role1: keys[1], role2: keys[0] });
+  await view.get('[aria-label="Role 2"]').setValue(keys[2]);
+  expect(store.compareSelection.role2).toBe(keys[2]);
+  expect(filter.element.value).toBe('equal');
+  const descriptions = view.get('[aria-label="Show proficiency descriptions"]');
+  await descriptions.trigger('click');
+  expect(descriptions.attributes('aria-pressed')).toBe('true');
+  view.unmount();
 });

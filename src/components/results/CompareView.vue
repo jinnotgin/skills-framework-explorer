@@ -33,55 +33,57 @@
         :details="comparisonDetails"
       />
     </div>
-    <section class="page-panel p-3">
+    <section class="page-panel comparison-controls" aria-label="Comparison controls">
       <div class="pair">
-        <span>1</span>
-        <UiSelect aria-label="Role 1" v-model="role1Value">
-          <option v-for="role in roleOptions" :key="role.key" :value="role.key">{{ role.label }}</option>
-        </UiSelect>
-        <button
-          class="icon-btn"
-          title="Swap roles"
-          aria-label="Swap roles"
-          @click="explorerStore.setCompareSelection(role2, role1)"
-        >
-          <ArrowLeftRight :size="16" />
-        </button>
-        <span>2</span>
-        <UiSelect aria-label="Role 2" v-model="role2Value">
-          <option v-for="role in roleOptions" :key="role.key" :value="role.key">{{ role.label }}</option>
-        </UiSelect>
-      </div>
-      <div class="mt-3 flex flex-wrap items-center gap-2" v-if="!unavailable">
-        <div class="filter-tabs">
+        <template v-for="(key, index) in [role1, role2]" :key="index">
           <button
-            v-for="filter in filters.slice(0, 3)"
-            :key="filter.value"
-            :aria-pressed="explorerStore.compareFilter === filter.value"
-            @click="explorerStore.setCompareFilter(filter.value)"
+            v-if="index === 1"
+            class="icon-btn swap"
+            title="Swap roles"
+            aria-label="Swap roles"
+            @click="explorerStore.setCompareSelection(role2, role1)"
           >
-            {{ filter.label }}
+            <ArrowLeftRight :size="16" />
           </button>
-        </div>
-        <select
-          aria-label="More comparisons"
-          class="field max-w-48"
-          :value="filters.slice(0, 3).some((f) => f.value === explorerStore.compareFilter) ? '' : explorerStore.compareFilter"
-          @change="explorerStore.setCompareFilter(($event.target as HTMLSelectElement).value as CompareFilter)"
-        >
-          <option disabled value="">More filters</option>
-          <option v-for="f in filters.slice(3)" :key="f.value" :value="f.value">{{ f.label }}</option>
-        </select>
-        <span class="mr-auto text-xs">{{ filteredRows.length }} shown</span>
-        <UiButton
-          size="sm"
-          variant="secondary"
-          :title="explorerStore.compareShowDescriptions ? 'Hide details' : 'Show details'"
+          <label v-if="key" class="role-choice">
+            <span class="role-number">{{ index + 1 }}</span>
+            <span class="min-w-0">
+              <strong>{{ results.roles[key].role }}</strong>
+              <small>{{ [results.roles[key].track, results.roles[key].sector].filter(Boolean).join(' · ') }}</small>
+            </span>
+            <ChevronDown :size="15" />
+            <select
+              :aria-label="'Role ' + (index + 1)"
+              :value="key"
+              @change="chooseRole(index, ($event.target as HTMLSelectElement).value)"
+            >
+              <option v-for="role in roleOptions" :key="role.key" :value="role.key">{{ role.label }}</option>
+            </select>
+          </label>
+        </template>
+      </div>
+      <div v-if="!unavailable" class="comparison-tools">
+        <label class="filter-choice">
+          <ListFilter :size="15" />
+          <select
+            aria-label="Filter comparison"
+            :value="explorerStore.compareFilter"
+            @change="explorerStore.setCompareFilter(($event.target as HTMLSelectElement).value as CompareFilter)"
+          >
+            <option v-for="filter in filters" :key="filter.value" :value="filter.value">{{ filter.label }}</option>
+          </select>
+          <ChevronDown :size="14" />
+        </label>
+        <span aria-live="polite">{{ filteredRows.length }} of {{ compareRows.length }} shown</span>
+        <button
+          class="icon-btn details-toggle"
+          :aria-pressed="explorerStore.compareShowDescriptions"
+          aria-label="Show proficiency descriptions"
+          :title="explorerStore.compareShowDescriptions ? 'Hide descriptions' : 'Show descriptions'"
           @click="explorerStore.setCompareShowDescriptions(!explorerStore.compareShowDescriptions)"
         >
-          <FileText class="mr-2 h-4 w-4" />
-          <span>{{ explorerStore.compareShowDescriptions ? 'Hide details' : 'Show details' }}</span>
-        </UiButton>
+          <FileText :size="15" /><span>Descriptions</span>
+        </button>
       </div>
     </section>
 
@@ -155,10 +157,9 @@ import { incomplete, matchesComparison } from '../../lib/skills-framework/workbe
 import { computed, watch } from 'vue';
 import LevelMark from '../ui/LevelMark.vue';
 import type { CompareFilter } from '../../lib/skills-framework/types';
-import { FileText, ArrowLeftRight } from 'lucide-vue-next';
+import { ChevronDown, FileText, ArrowLeftRight, ListFilter } from 'lucide-vue-next';
 
 import UiButton from '../ui/UiButton.vue';
-import UiSelect from '../ui/UiSelect.vue';
 import { buildCompareRows } from '../../lib/skills-framework/analysis';
 import { formatLevelHeading, formatRoleLabel } from '../../lib/skills-framework/utils';
 import { useDatasetStore } from '../../stores/dataset';
@@ -170,12 +171,12 @@ const explorerStore = useExplorerStore();
 const uiStore = useUiStore();
 
 const filters = [
-  { value: 'all', label: 'All' },
+  { value: 'all', label: 'All skills' },
   { value: 'shared', label: 'Shared skills' },
   { value: 'diff', label: 'Differences' },
   { value: 'levels', label: 'Different levels' },
-  { value: 'higher', label: 'Higher max in 1' },
-  { value: 'lower', label: 'Higher max in 2' },
+  { value: 'higher', label: 'Higher maximum in role 1' },
+  { value: 'lower', label: 'Higher maximum in role 2' },
   { value: 'equal', label: 'Same levels' },
   { value: 'role1', label: 'Only in role 1' },
   { value: 'role2', label: 'Only in role 2' },
@@ -192,45 +193,15 @@ const roleOptions = computed(() =>
   ).sort((left, right) => left.label.localeCompare(right.label)),
 );
 
-const role1 = computed({
-  get: () => explorerStore.compareSelection.role1,
-  set: (value: string | null) => {
-    const currentRole2 = explorerStore.compareSelection.role2;
-    if (value && value === currentRole2) {
-      explorerStore.setCompareSelection(currentRole2, explorerStore.compareSelection.role1);
-      return;
-    }
+const role1 = computed(() => explorerStore.compareSelection.role1);
+const role2 = computed(() => explorerStore.compareSelection.role2);
 
-    explorerStore.setCompareSelection(value, currentRole2);
-  },
-});
-
-const role2 = computed({
-  get: () => explorerStore.compareSelection.role2,
-  set: (value: string | null) => {
-    const currentRole1 = explorerStore.compareSelection.role1;
-    if (value && value === currentRole1) {
-      explorerStore.setCompareSelection(explorerStore.compareSelection.role2, currentRole1);
-      return;
-    }
-
-    explorerStore.setCompareSelection(currentRole1, value);
-  },
-});
-
-const role1Value = computed({
-  get: () => role1.value ?? '',
-  set: (value: string) => {
-    role1.value = value || null;
-  },
-});
-
-const role2Value = computed({
-  get: () => role2.value ?? '',
-  set: (value: string) => {
-    role2.value = value || null;
-  },
-});
+function chooseRole(index: number, key: string) {
+  const other = index === 0 ? role2.value : role1.value;
+  if (key === other) explorerStore.setCompareSelection(role2.value, role1.value);
+  else if (index === 0) explorerStore.setCompareSelection(key, role2.value);
+  else explorerStore.setCompareSelection(role1.value, key);
+}
 
 watch(
   () => explorerStore.compareSelection,
@@ -288,3 +259,128 @@ function openCompareDetail(skillKey: string, skillTitle: string) {
   explorerStore.openCompareSkillDetail(skillKey, skillTitle, role1.value, role2.value);
 }
 </script>
+
+<style scoped>
+.comparison-controls {
+  container-type: inline-size;
+  font-size: 12px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+}
+.role-choice {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.role-choice strong {
+  font-size: 13px;
+  font-weight: 620;
+}
+.role-choice small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.role-number {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-weight: 650;
+}
+.role-choice:last-child .role-number {
+  background: #e1eaff;
+  color: #3654a4;
+}
+.role-choice select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.role-choice:hover,
+.role-choice:focus-within {
+  border-color: var(--primary);
+  background: #faf9ff;
+}
+.role-choice:focus-within {
+  box-shadow: 0 0 0 2px var(--primary-soft);
+}
+.comparison-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-default);
+  color: var(--text-muted);
+}
+.filter-choice {
+  display: flex;
+  align-items: center;
+  position: relative;
+  color: var(--primary-strong);
+}
+.filter-choice svg {
+  position: absolute;
+  left: 9px;
+  pointer-events: none;
+}
+.filter-choice svg:last-child {
+  right: 8px;
+  left: auto;
+}
+.filter-choice select {
+  appearance: none;
+  field-sizing: content;
+  padding: 0 28px 0 31px;
+  background: var(--primary-soft);
+  border-radius: 7px;
+  min-height: 32px;
+  font-weight: 570;
+  cursor: pointer;
+}
+.details-toggle {
+  margin-left: auto;
+}
+.details-toggle[aria-pressed='true'] {
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  border-color: var(--primary);
+}
+@container (max-width: 510px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+  }
+  .swap {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .swap svg {
+    transform: rotate(90deg);
+  }
+  .details-toggle span {
+    display: none;
+  }
+  .comparison-tools {
+    gap: 6px;
+  }
+}
+</style>
