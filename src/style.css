@@ -739,3 +739,16 @@ input {
 @media (max-width:1023px) and (pointer:coarse) {
   input:is([type=search],[type=text],:not([type])) {font-size:16px !important}
 }
+
+/* Pages scroll beneath a phone's clock, so keep a plain strip behind it. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 45;
+  height: var(--safe-top);
+  background: white;
+}
+@media (max-width:1023px) {
+  .mast button,.icon-btn,.excel-btn,.action {min-width:42px;min-height:42px}
+}

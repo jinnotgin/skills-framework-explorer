@@ -521,7 +521,19 @@ code {
     inset: 0;
     z-index: 46;
     width: 100%;
-    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  }
+  .reader-scroll {
+    padding-bottom: var(--safe-bottom);
+  }
+  .reader-actions > button,
+  .reader-actions :deep(button) {
+    min-width: 42px;
+    min-height: 42px;
+  }
+  .level-options button {
+    min-width: 42px;
+    min-height: 38px;
   }
 }
 </style>

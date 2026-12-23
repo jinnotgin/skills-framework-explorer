@@ -25,7 +25,7 @@
           type="search"
           data-search
           aria-label="Search skills"
-          placeholder="Search skills, codes, knowledge or abilities"
+          placeholder="Skill, code or content"
       /></label>
       <DensityControl class="density" />
     </div>
@@ -551,7 +551,8 @@ tr:focus-within .row-tools,
 }
 @media (max-width: 1023px) {
   .skill-index {
-    height: calc(100dvh - 206px);
+    /* On its side a phone has too little height left, so there the page scrolls too. */
+    height: max(420px, calc(100dvh - 206px - var(--safe-top) - var(--safe-bottom)));
     flex: none;
   }
   .index-tools {
@@ -560,14 +561,15 @@ tr:focus-within .row-tools,
   .find {
     flex: 1 1 60%;
   }
+  /* Rows are already sized for touch. */
   .density {
-    margin: 0;
+    display: none;
   }
   :deep(.skill-grid) {
     min-width: 0;
   }
   .tools-col {
-    width: 40px;
+    width: 44px;
   }
   .row-tools {
     opacity: 1;
@@ -578,6 +580,12 @@ tr:focus-within .row-tools,
   th,
   td {
     padding: 0 6px;
+  }
+  td:last-child {
+    padding: 0;
+  }
+  .scope button {
+    min-height: 36px;
   }
 }
 </style>

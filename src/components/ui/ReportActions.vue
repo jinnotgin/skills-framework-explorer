@@ -1,9 +1,10 @@
 <template>
   <div ref="root" class="report-tools" @keydown.esc.stop="close" @focusout="leave">
-    <button ref="trigger" class="excel-btn" :disabled="!count || busy" :aria-expanded="open" @click="open = !open">
+    <button ref="trigger" class="excel-btn" :disabled="!count || busy" :aria-expanded="open" @click="toggle">
       <Download :size="15" />{{ busy ? 'Preparing…' : 'Export' }}<ChevronDown :size="14" />
     </button>
-    <div v-if="open" class="export-options" role="group" aria-label="Export options">
+    <!-- The top layer keeps it clear of scroll areas and the bars at the bottom of a phone. -->
+    <div v-if="open" ref="panel" popover="manual" class="export-options" :style="place" role="group" aria-label="Export options">
       <div class="scope">
         <strong
           >{{ count.toLocaleString() }} {{ count === 1 ? 'result' : 'results' }} · {{ roles.length }}
@@ -26,7 +27,8 @@
 </template>
 <script setup lang="ts">
 import { Braces, ChevronDown, ClipboardList, Copy, Download, FileSpreadsheet, FileText } from 'lucide-vue-next';
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { anchorTo } from '../../lib/anchor';
 import { useDatasetStore } from '../../stores/dataset';
 import { csvRows, delimited, reportFilename } from '../../lib/skills-framework/report';
 const props = defineProps<{
@@ -45,8 +47,25 @@ const status = ref(''),
   busy = ref(false),
   open = ref(false);
 const root = ref<HTMLElement>(),
-  trigger = ref<HTMLButtonElement>();
+  trigger = ref<HTMLButtonElement>(),
+  panel = ref<HTMLElement>();
+const place = ref<Record<string, string>>({});
 let timer: number;
+function position() {
+  if (!open.value || !trigger.value) return;
+  const next = anchorTo(trigger.value, 274, { align: 'right' });
+  if (next) place.value = next;
+  else open.value = false;
+}
+async function toggle() {
+  open.value = !open.value;
+  position();
+  await nextTick();
+  panel.value?.showPopover?.();
+}
+function onScroll(event: Event) {
+  if (!panel.value?.contains(event.target as Node)) position();
+}
 function close() {
   if (open.value) {
     open.value = false;
@@ -59,9 +78,15 @@ function leave(event: FocusEvent) {
 function outside(event: Event) {
   if (!root.value?.contains(event.target as Node)) open.value = false;
 }
-onMounted(() => document.addEventListener('pointerdown', outside));
+onMounted(() => {
+  document.addEventListener('pointerdown', outside);
+  document.addEventListener('scroll', onScroll, true);
+  window.addEventListener('resize', position);
+});
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', outside);
+  document.removeEventListener('scroll', onScroll, true);
+  window.removeEventListener('resize', position);
   window.clearTimeout(timer);
 });
 async function download(format: 'Excel' | 'Summary' | 'Requirements' | 'Copy' | 'Details' | 'JSON') {
@@ -141,26 +166,28 @@ async function download(format: 'Excel' | 'Summary' | 'Requirements' | 'Copy' | 
 }
 .export-options,
 .feedback {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: 40;
   background: white;
   border: 1px solid #d9deea;
   border-radius: 10px;
   box-shadow: 0 8px 30px #1b20351a;
   padding: 5px;
   font-size: 13px;
-  width: min(274px, calc(100vw - 32px));
 }
 .feedback {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
   padding: 10px;
   width: max-content;
   max-width: 240px;
 }
 .export-options {
-  max-height: 65dvh;
+  position: fixed;
+  inset: auto;
+  margin: 0;
   overflow: auto;
+  color: var(--text-primary);
 }
 .scope {
   padding: 7px 10px 9px;

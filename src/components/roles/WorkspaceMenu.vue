@@ -215,7 +215,7 @@ p {
 @media (max-width: 1023px) {
   .menu {
     position: fixed;
-    inset: auto 10px 130px;
+    inset: auto 10px calc(130px + var(--safe-bottom));
     width: auto;
   }
   .label {

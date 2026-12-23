@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 
 import UiPicker from '../../src/components/ui/UiPicker.vue';
 
-const options = ['Audit', 'Baking', 'Care', 'Design', 'Energy', 'Food', 'Games', 'Health', 'Internal audit', 'Law'].map((value) => ({ value, hint: value === 'Law' ? 'Legal' : '' }));
+const options = ['Audit', 'Baking', 'Care', 'Design', 'Energy', 'Food', 'Games', 'Health', 'Internal audit', 'Law', 'Music', 'Nursing', 'Optics'].map((value) => ({ value, hint: value === 'Law' ? 'Legal' : '' }));
 function setup(modelValue: string | string[]) {
   const view = mount(UiPicker, {
     attachTo: document.body,
@@ -22,9 +22,9 @@ it('searches names and hints, and ticks every match at once', async () => {
   expect(names()).toEqual(['Law']);
   await view.get('input').setValue('audit');
   expect(names()).toEqual(['Audit', 'Internal audit']);
-  await view.findAll('.tools button')[0].trigger('click');
+  await view.findAll('.summary button')[0].trigger('click');
   expect(view.props('modelValue')).toEqual(['Food', 'Audit', 'Internal audit']);
-  await view.findAll('.tools button')[0].trigger('click');
+  await view.findAll('.summary button')[0].trigger('click');
   expect(view.props('modelValue')).toEqual([]);
   view.unmount();
 });

@@ -9,7 +9,7 @@
           type="search"
           data-search
           aria-label="Search roles"
-          placeholder="Search job roles, sectors or tracks"
+          placeholder="Search roles, sectors or tracks"
         />
         <kbd v-if="!store.roleSearchQuery" class="hidden lg:block">/</kbd>
       </label>

@@ -24,7 +24,7 @@
         <h2>{{ activeRole.role }}</h2>
         <p>{{ activeRole.sector }} · {{ activeRole.track }} · {{ activeRole.tscs.length }} requirements{{ links === activeRole.tscs.length - unmatched(activeRole).length ? '' : ` · ${links} skill links` }}</p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="actions">
         <button class="icon-btn select" :aria-pressed="selected" @click="explorerStore.toggleRole(datasetStore.dataset, activeRoleKey)">
           <component :is="selected ? Check : Plus" :size="15" />{{ selected ? 'Selected' : 'Select role' }}
         </button>
@@ -276,6 +276,11 @@ function roleDetails() {
 .back:hover {
   text-decoration: underline;
 }
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .select[aria-pressed='true'] {
   border-color: transparent;
   background: var(--primary-soft);
@@ -307,5 +312,21 @@ li {
   color: var(--text-secondary);
   line-height: 1.65;
   max-width: 100ch;
+}
+@media (max-width: 1023px) {
+  .back {
+    min-height: 40px;
+  }
+  summary {
+    padding: 13px 0;
+  }
+}
+@media (max-width: 640px) {
+  .actions {
+    width: 100%;
+  }
+  .select {
+    flex: 1;
+  }
 }
 </style>

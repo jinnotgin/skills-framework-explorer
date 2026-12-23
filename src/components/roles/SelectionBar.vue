@@ -220,4 +220,12 @@ p {
     min-height: 42px;
   }
 }
+@media (max-width: 350px) {
+  .tools {
+    gap: 5px;
+  }
+  .tools .excel-btn svg {
+    display: none;
+  }
+}
 </style>

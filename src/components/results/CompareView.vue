@@ -389,5 +389,11 @@ th button {
   .width {
     display: none;
   }
+  .quick-filters button {
+    min-height: 36px;
+  }
+  .filter-choice {
+    min-height: 42px;
+  }
 }
 </style>

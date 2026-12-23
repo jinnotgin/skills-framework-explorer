@@ -37,7 +37,7 @@
           @keydown="onKey"
         />
       </label>
-      <div v-if="multiple" class="tools">
+      <div v-if="multiple" class="summary">
         <span aria-live="polite">{{ chosen.length ? chosen.length + ' selected' : visible.length + (query.trim() ? ' found' : ' available') }}</span>
         <button v-if="query.trim() && addable.length > 1" type="button" class="link" @click="set([...chosen, ...addable])">Select {{ addable.length === visible.length ? 'all' : 'the other' }} {{ addable.length }}</button>
         <button v-if="chosen.length" type="button" class="link" @click="set([])">Clear</button>
@@ -75,6 +75,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { Check, ChevronDown, Search } from 'lucide-vue-next';
+import { anchorTo } from '../../lib/anchor';
 
 export interface PickerOption {
   value: string;
@@ -101,7 +102,7 @@ const list = ref<HTMLElement>();
 
 const multiple = computed(() => Array.isArray(props.modelValue));
 const chosen = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue]));
-const searchable = computed(() => multiple.value || props.options.length > 9);
+const searchable = computed(() => multiple.value || props.options.length > 12);
 const summary = computed(() => chosen.value.map((value) => props.options.find((o) => o.value === value)?.label ?? value).join(', '));
 const visible = computed(() => {
   const text = query.value.trim().toLowerCase();
@@ -146,22 +147,12 @@ function onKey(event: KeyboardEvent) {
 
 function position() {
   if (!trigger.value) return;
-  const box = trigger.value.getBoundingClientRect();
+  const room = window.innerWidth - 20;
+  const width = room < 480 && searchable.value ? room : Math.max(trigger.value.offsetWidth, searchable.value || props.options.some((o) => o.hint) ? 360 : 210);
+  const next = anchorTo(trigger.value, width);
   // Scrolled out of sight: a floating list with no visible owner is only in the way.
-  if (box.bottom < 0 || box.top > window.innerHeight) return void (open.value = false);
-  const gap = 10;
-  const room = window.innerWidth - gap * 2;
-  const width = room < 480 && searchable.value ? room : Math.min(room, Math.max(box.width, searchable.value || props.options.some((o) => o.hint) ? 360 : 210));
-  const below = window.innerHeight - box.bottom - gap - 6;
-  const above = box.top - gap - 6;
-  const up = below < 260 && above > below;
-  place.value = {
-    width: width + 'px',
-    // Line up with the left edge, or the right one where the list would run off the page.
-    left: Math.max(gap, box.left + width > window.innerWidth - gap ? box.right - width : box.left) + 'px',
-    maxHeight: Math.min(440, up ? above : below) + 'px',
-    ...(up ? { bottom: window.innerHeight - box.top + 6 + 'px' } : { top: box.bottom + 6 + 'px' }),
-  };
+  if (next) place.value = next;
+  else open.value = false;
 }
 function onScroll(event: Event) {
   if (!panel.value?.contains(event.target as Node)) position();
@@ -299,7 +290,7 @@ b {
 .search:focus-within svg {
   color: var(--primary);
 }
-.tools {
+.summary {
   display: flex;
   flex: none;
   align-items: center;
@@ -309,7 +300,7 @@ b {
   color: var(--text-muted);
   font-size: 12px;
 }
-.tools span {
+.summary span {
   flex: 1;
 }
 ul {
@@ -320,7 +311,7 @@ ul {
   overscroll-behavior: contain;
   outline: none;
 }
-.tools + ul {
+.summary + ul {
   padding-top: 0;
 }
 li {
@@ -381,7 +372,7 @@ p {
   li {
     min-height: 44px;
   }
-  .tools {
+  .summary {
     min-height: 42px;
   }
   .search input {

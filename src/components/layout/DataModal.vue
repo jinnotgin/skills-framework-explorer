@@ -7,7 +7,7 @@
           <div class="mt-1 text-sm text-[var(--text-secondary)]">Use the bundled dataset or upload the latest SkillsFuture workbooks.</div>
         </div>
         <button
-          class="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-default)] text-[var(--text-secondary)]"
+          class="icon-btn shrink-0"
           type="button"
           aria-label="Close data files" @click="uiStore.setDataModalOpen(false)"
         >
