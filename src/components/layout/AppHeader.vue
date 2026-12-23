@@ -13,23 +13,20 @@
     <ChevronRight class="hidden sm:block" :size="14" /><span class="hidden sm:inline">{{
       views.find((v) => v.path === $route.path)?.label
     }}</span>
-    <button class="ml-auto source" @click="$emit('openDataModal')">
+    <TermsHelp />
+    <button class="source" @click="$emit('openDataModal')">
       <Database :size="15" />{{ data.isPreloading ? 'Loading' : data.importMode === 'preloaded' ? 'Bundle' : 'Data' }}
       <span class="hidden sm:inline">{{ data.importMode === 'upload' ? 'Uploaded' : data.generatedAt.slice(0, 10) }}</span>
     </button>
   </header>
 </template>
 <script setup lang="ts">
-import { ChevronRight, PanelLeft, Database, BriefcaseBusiness, Layers, Columns2, Table2 } from 'lucide-vue-next';
+import { ChevronRight, PanelLeft, Database } from 'lucide-vue-next';
+import TermsHelp from '../ui/TermsHelp.vue';
+import { views } from '../../lib/views';
 import { useUiStore } from '../../stores/ui';
 import { useDatasetStore } from '../../stores/dataset';
 defineEmits<{ openDataModal: [] }>();
 const ui = useUiStore();
 const data = useDatasetStore();
-const views = [
-  { path: '/roles', label: 'Roles', icon: BriefcaseBusiness },
-  { path: '/skills', label: 'Skills', icon: Layers },
-  { path: '/compare', label: 'Compare', icon: Columns2 },
-  { path: '/matrix', label: 'Matrix', icon: Table2 },
-];
 </script>

@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 
 import { buildAnalysisResultsFromSkillIndex, buildSkillsIndex, compareSkillEntries } from '../lib/skills-framework/analysis';
 import { createPreloadedDatasetJson } from '../lib/skills-framework/parser';
+import type { LoadProgress } from '../lib/skills-framework/loadProgress';
 import { preloadedDatasetRepository } from '../lib/skills-framework/preloadedRepository';
 import { parseWorkbookFilesInWorker } from '../lib/skills-framework/workbookUploadWorkerClient';
 import type {
@@ -26,6 +27,7 @@ interface DatasetState {
   isLoading: boolean;
   isGlobalSkillsLoading: boolean;
   syncState: DatasetSyncState;
+  preloadProgress: LoadProgress | null;
   dataSource: PreloadedDataSource | null;
   generatedAt: string;
   workbookStatus: Record<WorkbookKind, WorkbookStatus>;
@@ -88,6 +90,7 @@ export const useDatasetStore = defineStore('dataset', {
     isLoading: false,
     isGlobalSkillsLoading: false,
     syncState: 'idle',
+    preloadProgress: null,
     dataSource: null,
     generatedAt: '',
     workbookStatus: emptyWorkbookStatus(),
@@ -186,10 +189,16 @@ export const useDatasetStore = defineStore('dataset', {
       this.clearGlobalSkillsCache();
       this.setRoleCatalog([]);
       this.syncState = 'checking';
+      this.preloadProgress = null;
 
-      preloadedDatasetRepository.setStatusListener((status) => {
-        this.syncState = status;
-      });
+      preloadedDatasetRepository.setStatusListener(
+        (status) => {
+          this.syncState = status;
+        },
+        (progress) => {
+          this.preloadProgress = progress;
+        },
+      );
 
       try {
         await preloadedDatasetRepository.syncPreloadedDataset();

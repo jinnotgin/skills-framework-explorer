@@ -3,7 +3,7 @@
     <div class="grid gap-2 border-b p-3">
       <div class="flex items-center justify-between">
         <strong class="flex items-center gap-2"><ListFilter :size="16" />Role filters</strong>
-        <button aria-label="Close role panel" @click="ui.setSidebarOpen(false)"><X :size="16" /></button>
+        <button class="icon-btn close" aria-label="Close role panel" @click="ui.setSidebarOpen(false)"><X :size="16" /></button>
       </div>
       <label class="find"
         ><Search :size="15" /><input
@@ -13,7 +13,7 @@
           type="search"
           aria-label="Find roles"
           placeholder="Search roles"
-        /><kbd>/</kbd></label
+        /><kbd class="hidden lg:block">/</kbd></label
       >
       <select v-model="store.sectorFilter" class="field" aria-label="Sector" @change="track = ''">
         <option value="">All sectors</option>
@@ -27,11 +27,20 @@
         <button class="link" :disabled="!store.hasSelection" :aria-pressed="selectedOnly" @click="selectedOnly = !selectedOnly">
           {{ selectedOnly ? 'Show all' : 'Selected' }} ({{ store.selectedRoleKeys.length }})
         </button>
-        <button class="link" :disabled="!store.hasSelection" @click="apply([])">Clear selection</button>
+        <button v-if="store.hasSelection || !cleared.length" class="link" :disabled="!store.hasSelection" @click="clear">Clear selection</button>
+        <button v-else class="link" @click="apply(cleared)">Undo clear ({{ cleared.length }})</button>
       </div>
+      <ul v-if="store.hasSelection && !selectedOnly" class="chips" aria-label="Selected roles">
+        <li v-for="role in selected.slice(0, 4)" :key="role.key" :title="formatRoleLabel(role)">
+          <span>{{ role.role }}</span>
+          <button :aria-label="'Remove ' + role.role + ' from selection'" @click="toggle(role.key)"><X :size="13" /></button>
+        </li>
+        <li v-if="selected.length > 4"><button class="more" @click="selectedOnly = true">+{{ selected.length - 4 }} more</button></li>
+      </ul>
     </div>
     <div class="flex justify-between bg-slate-100 px-3 py-2 text-xs">
-      <span>{{ matches.length.toLocaleString() }} {{ matches.length === 1 ? 'role' : 'roles' }}</span>
+      <span v-if="data.isPreloading">Loading roles</span>
+      <span v-else>{{ matches.length.toLocaleString() }} {{ matches.length === 1 ? 'role' : 'roles' }}</span>
       <button
         v-if="!selectedOnly"
         class="link"
@@ -41,7 +50,7 @@
         Select all results
       </button>
     </div>
-    <div v-if="!store.hasSelection && route.name === 'roles' && !ui.isMobile" class="min-h-0 flex-1 overflow-y-auto px-3">
+    <div v-if="!data.isPreloading && !store.hasSelection && route.name === 'roles' && !ui.isMobile" class="min-h-0 flex-1 overflow-y-auto px-3">
       <div class="subhead"><ChartNoAxesColumn :size="14" />Roles by sector</div>
       <button
         class="sector-row"
@@ -71,7 +80,7 @@
         >
       </label>
       <button v-if="matches.length > limit" class="link p-3" @click="limit += 100">Show more roles</button>
-      <p v-if="!matches.length" class="p-3">No matching roles</p>
+      <p v-if="!matches.length && !data.isPreloading" class="p-3">No matching roles</p>
     </div>
     <div class="grid gap-2 border-t p-3">
       <div class="flex items-center justify-between">
@@ -108,6 +117,7 @@ import { useRouter, useRoute } from 'vue-router';
 import { useDatasetStore } from '../../stores/dataset';
 import { useExplorerStore } from '../../stores/explorer';
 import { useUiStore } from '../../stores/ui';
+import { formatRoleLabel } from '../../lib/skills-framework/utils';
 import type { CompareFilter } from '../../lib/skills-framework/types';
 const ui = useUiStore(),
   store = useExplorerStore(),
@@ -124,16 +134,24 @@ const track = computed({
 const selectedOnly = ref(false),
   limit = ref(100),
   message = ref('');
+const selected = computed(() => store.selectedRoleKeys.map((k) => data.roleByKey[k]).filter(Boolean));
+const cleared = ref<string[]>([]);
+function clear() {
+  cleared.value = [...store.selectedRoleKeys];
+  void apply([]);
+}
 const breakdown = computed(() => {
   const counts = new Map<string, number>();
-  for (const role of data.roles) counts.set(role.sector, (counts.get(role.sector) ?? 0) + 1);
+  const q = store.roleSearchQuery.trim().toLowerCase();
+  // Ignore the sector filter itself so another sector stays one click away.
+  for (const role of data.roles) if ([role.role, role.sector, role.track].join(' ').toLowerCase().includes(q)) counts.set(role.sector, (counts.get(role.sector) ?? 0) + 1);
   return Array.from(counts, ([sector, count]) => ({ sector, count })).sort((a, b) => b.count - a.count);
 });
 const sectorRoles = computed(() => data.roles.filter((r) => !store.sectorFilter || store.sectorFilter === r.sector));
 const tracks = computed(() => [...new Set(sectorRoles.value.map((r) => r.track).filter(Boolean))].sort());
 const matches = computed(() => {
   const q = store.roleSearchQuery.trim().toLowerCase();
-  if (selectedOnly.value && store.hasSelection) return store.selectedRoleKeys.map((k) => data.roleByKey[k]).filter(Boolean);
+  if (selectedOnly.value && store.hasSelection) return selected.value;
   return sectorRoles.value.filter(
     (r) => (!track.value || r.track === track.value) && [r.role, r.sector, r.track].join(' ').toLowerCase().includes(q),
   );
@@ -154,6 +172,7 @@ watch(
 watch(
   () => data.roles,
   () => {
+    cleared.value = [];
     selectedOnly.value = false;
   },
 );
@@ -265,3 +284,51 @@ function shortcut(e: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', shortcut));
 onBeforeUnmount(() => window.removeEventListener('keydown', shortcut));
 </script>
+<style scoped>
+.close {
+  min-width: 32px;
+  padding: 0;
+  border-color: transparent;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chips li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 28px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-weight: 550;
+}
+.chips span {
+  padding-left: 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chips button {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+.chips button:hover {
+  background: #ddd6ff;
+}
+.chips .more {
+  padding: 0 9px;
+}
+@media (max-width: 1023px) {
+  .chips li,
+  .chips button {
+    min-width: 36px;
+    height: 36px;
+  }
+}
+</style>

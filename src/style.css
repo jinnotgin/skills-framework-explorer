@@ -857,3 +857,31 @@ input {
   .bottom-nav-btn.active {color:#4c36c1;background:#efedff}
   .catalog .pick {min-height:44px}
 }
+
+/* The scrolling pane has 20px of padding. Pin past it so rows cannot show above the header. */
+@media (min-width: 1024px) {
+  .comparison th,
+  .role-skills-table th {
+    top: -20px;
+  }
+}
+@media (max-width: 1023px) {
+  .comparison td > span.text-sm {
+    font-size: 12px;
+  }
+  .workspace-surface .quick-filters button,
+  .workspace-surface .filter-choice,
+  .workspace-surface .matrix-levels,
+  .workspace-surface .matrix .link,
+  .workspace-surface .matrix th button {
+    min-height: 34px;
+  }
+  .workspace-surface input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    vertical-align: middle;
+  }
+  .workspace-surface p .link {
+    padding: 8px 4px;
+  }
+}

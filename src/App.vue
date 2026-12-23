@@ -24,14 +24,7 @@
       <AppSidebar :inert="uiStore.readerExpanded" />
       <section :inert="uiStore.readerExpanded || (uiStore.isMobile && explorerStore.detail.open)" class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div v-if="datasetStore.isPreloading" class="workspace-surface">
-          <div class="empty-results">
-            <div
-              class="h-10 w-10 animate-spin rounded-full border-2 border-[var(--border-default)] border-t-[var(--primary)]"
-              aria-hidden="true"
-            ></div>
-            <h2>Loading data</h2>
-            <p>{{ datasetStore.preloadStatusMessage || 'Preparing the bundled dataset.' }}</p>
-          </div>
+          <DatasetLoading />
         </div>
         <div v-else class="workspace-surface">
           <p v-if="datasetStore.error" role="alert" class="bg-red-50 p-3 text-red-800">{{ datasetStore.error }}</p>
@@ -61,7 +54,7 @@
         </div>
         <div v-if="explorerStore.analysisResults" class="flex gap-4">
           <span>{{ explorerStore.analysisResults.totalRoles }} {{ explorerStore.analysisResults.totalRoles === 1 ? 'role' : 'roles' }}</span>
-          <span>{{ new Set(Object.values(explorerStore.analysisResults.uniqueSkills).map(s => s.title)).size }} parent titles</span>
+          <span>{{ new Set(Object.values(explorerStore.analysisResults.uniqueSkills).map(s => s.title)).size }} skill titles</span>
           <span>{{ explorerStore.analysisResults.totalUniqueSkills }} variants</span>
           <span>{{ explorerStore.analysisResults.totalTscs }} requirements</span>
         </div>
@@ -79,6 +72,7 @@ import { onBeforeUnmount, onMounted } from 'vue';
 import { RouterView } from 'vue-router';
 
 import AppBottomNav from './components/layout/AppBottomNav.vue';
+import DatasetLoading from './components/layout/DatasetLoading.vue';
 import DataModal from './components/layout/DataModal.vue';
 import AppHeader from './components/layout/AppHeader.vue';
 import AppSidebar from './components/layout/AppSidebar.vue';

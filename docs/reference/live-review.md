@@ -14,3 +14,7 @@ Claude Opus 5.6 reviewed the app at 8f2c47d using 1440 × 900 and 390 × 844 bro
 - Explain framework terminology and enlarge small controls.
 
 The review did not exercise workspace changes, workbook uploads, screen readers, physical phones or desktop spreadsheet applications.
+
+## Outcome
+
+All eight acceptance checks were implemented and rechecked in a browser at 1440 × 900 and 390 × 844. A measured first-load progress bar was added at the same time. The exclusions above still apply.

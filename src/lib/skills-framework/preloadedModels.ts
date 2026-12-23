@@ -1,5 +1,6 @@
 import { buildAnalysis } from './analysis';
 import { createNormalizedDataset, loadPreloadedDataset } from './parser';
+import type { LoadProgressListener } from './loadProgress';
 import type {
   NormalizedDataset,
   PreloadedDatasetMetadata,
@@ -68,8 +69,12 @@ function buildPreloadedReadModels(dataset: NormalizedDataset): PreloadedReadMode
   };
 }
 
-export async function loadModels(metadata: PreloadedDatasetMetadata | null, url?: string): Promise<PreloadedReadModels> {
-  const rawData = await loadPreloadedDataset(url);
+export async function loadModels(
+  metadata: PreloadedDatasetMetadata | null,
+  url?: string,
+  report?: LoadProgressListener,
+): Promise<PreloadedReadModels> {
+  const rawData = await loadPreloadedDataset(url, report);
   if (!rawData) {
     throw new Error('Failed to load bundled dataset');
   }

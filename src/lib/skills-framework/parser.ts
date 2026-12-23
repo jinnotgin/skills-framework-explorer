@@ -1,5 +1,6 @@
 import { normalizeWorkbookRows, sheetNames } from './workbookSchema';
 import JSZip from 'jszip';
+import { readWithProgress, type LoadProgressListener } from './loadProgress';
 import type * as XLSX from 'xlsx';
 
 import { makeRoleKey, safeStr, toBool, uniqueBy } from './utils';
@@ -70,14 +71,17 @@ function detectWorkbookKind(names: string[]): WorkbookKind | null {
   return null;
 }
 
-export async function loadPreloadedDataset(url = 'data/skills-framework-data.json.zip'): Promise<DatasetRawData | null> {
+export async function loadPreloadedDataset(
+  url = 'data/skills-framework-data.json.zip',
+  report?: LoadProgressListener,
+): Promise<DatasetRawData | null> {
   const response = await fetch(url);
 
   if (!response.ok) {
     return null;
   }
 
-  const zip = await JSZip.loadAsync(await response.arrayBuffer());
+  const zip = await JSZip.loadAsync(await readWithProgress(response, report));
   const jsonFileName = Object.keys(zip.files).find((name) => name.endsWith('.json'));
 
   if (!jsonFileName) {
@@ -89,7 +93,13 @@ export async function loadPreloadedDataset(url = 'data/skills-framework-data.jso
     return null;
   }
 
-  const jsonContent = await jsonFile.async('string');
+  let unpacked = -1;
+  const jsonContent = await jsonFile.async('string', ({ percent }) => {
+    if (Math.floor(percent / 10) === unpacked) return;
+    unpacked = Math.floor(percent / 10);
+    report?.({ phase: 'unpack', fraction: percent / 100 });
+  });
+  report?.({ phase: 'analyse', fraction: null });
   const parsed = JSON.parse(jsonContent) as Partial<DatasetRawData>;
 
   return {

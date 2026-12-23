@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie';
 
 import { compareSkillEntries } from './analysis';
 import { compareRoles, loadModels, type PreloadedReadModels } from './preloadedModels';
+import type { LoadProgressListener } from './loadProgress';
 import { loadPreloadedDatasetMetadata } from './parser';
 import type {
   DatasetMetaRecord,
@@ -76,15 +77,22 @@ function toRoleSummary(record: RoleCatalogRecord): RoleSummary {
   };
 }
 
-async function loadDatasetForRebuild(metadata: PreloadedDatasetMetadata | null): Promise<PreloadedReadModels> {
+async function loadDatasetForRebuild(
+  metadata: PreloadedDatasetMetadata | null,
+  report?: LoadProgressListener,
+): Promise<PreloadedReadModels> {
   const url = import.meta.env.BASE_URL + 'data/skills-framework-data.json.zip';
-  if (typeof Worker === 'undefined') return loadModels(metadata, url);
+  if (typeof Worker === 'undefined') return loadModels(metadata, url, report);
 
   try {
     const worker = new Worker(new URL('./preloadWorker.ts', import.meta.url), { type: 'module' });
     try {
       return await new Promise<PreloadedReadModels>((resolve, reject) => {
-        worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data.models);
+        worker.onmessage = ({ data }) => {
+          if (data.progress) report?.(data.progress);
+          else if (data.error) reject(new Error(data.error));
+          else resolve(data.models);
+        };
         worker.onerror = reject;
         worker.onmessageerror = reject;
         worker.postMessage({ metadata, url });
@@ -93,7 +101,7 @@ async function loadDatasetForRebuild(metadata: PreloadedDatasetMetadata | null):
       worker.terminate();
     }
   } catch {
-    return loadModels(metadata, url);
+    return loadModels(metadata, url, report);
   }
 }
 
@@ -113,9 +121,11 @@ export class PreloadedDatasetRepository {
   private source: PreloadedDataSource | null = null;
   private fallbackCache: FallbackCache | null = null;
   private statusListener?: (status: DatasetSyncState) => void;
+  private progressListener?: LoadProgressListener;
 
-  setStatusListener(listener?: (status: DatasetSyncState) => void) {
+  setStatusListener(listener?: (status: DatasetSyncState) => void, progress?: LoadProgressListener) {
     this.statusListener = listener;
+    this.progressListener = progress;
   }
 
   private emitStatus(status: DatasetSyncState) {
@@ -164,10 +174,20 @@ export class PreloadedDatasetRepository {
       ]);
 
       await db.meta.put(meta);
-      await db.roles.bulkPut(models.roles);
-      await db.roleCwf.bulkPut(models.roleCwf);
-      await db.roleAnalysis.bulkPut(models.roleAnalysis);
-      await db.skillIndex.bulkPut(models.skillIndex);
+      const total = models.roles.length + models.roleCwf.length + models.roleAnalysis.length + models.skillIndex.length;
+      let written = 0;
+      const save = async <T>(table: Table<T, string>, records: T[]) => {
+        for (let start = 0; start < records.length; start += 200) {
+          const batch = records.slice(start, start + 200);
+          await table.bulkPut(batch);
+          written += batch.length;
+          this.progressListener?.({ phase: 'save', fraction: written / total });
+        }
+      };
+      await save(db.roles, models.roles);
+      await save(db.roleCwf, models.roleCwf);
+      await save(db.roleAnalysis, models.roleAnalysis);
+      await save(db.skillIndex, models.skillIndex);
     });
   }
 
@@ -200,11 +220,12 @@ export class PreloadedDatasetRepository {
 
       if (!healthyCache) {
         this.emitStatus('downloading');
-        const models = await loadDatasetForRebuild(metadata);
+        const models = await loadDatasetForRebuild(metadata, this.progressListener);
         if (!models.generatedAt) {
           models.generatedAt = metadata?.generatedAt || '';
         }
         this.emitStatus('rebuilding');
+        this.progressListener?.({ phase: 'save', fraction: 0 });
         await this.rebuildDatabase(db, models);
       }
 
@@ -218,7 +239,7 @@ export class PreloadedDatasetRepository {
       return;
     } catch (error) {
       this.emitStatus('downloading');
-      const models = await loadDatasetForRebuild(metadata);
+      const models = await loadDatasetForRebuild(metadata, this.progressListener);
       if (!models.generatedAt) {
         models.generatedAt = metadata?.generatedAt || '';
       }
@@ -302,6 +323,7 @@ export class PreloadedDatasetRepository {
     this.source = null;
     this.fallbackCache = null;
     this.statusListener = undefined;
+    this.progressListener = undefined;
 
     if (this.db) {
       this.db.close();
