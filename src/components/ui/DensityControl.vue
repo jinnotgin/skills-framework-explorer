@@ -23,7 +23,7 @@ const modes = [
   gap: 2px;
   padding: 3px;
   border-radius: 8px;
-  background: #ebebf2;
+  background: var(--surface-track);
 }
 button {
   display: grid;

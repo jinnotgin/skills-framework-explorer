@@ -248,7 +248,7 @@ watch(
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  border-top: 1px solid #ebebf1;
+  border-top: 1px solid var(--line);
 }
 table {
   width: 100%;
@@ -261,8 +261,8 @@ th {
   top: 0;
   z-index: 2;
   height: 36px;
-  background: #f5f5f9;
-  color: #585c73;
+  background: var(--surface-head);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 570;
 }
@@ -270,7 +270,7 @@ th,
 td {
   padding: 0 14px 0 0;
   text-align: left;
-  border-bottom: 1px solid #ebebf1;
+  border-bottom: 1px solid var(--line);
 }
 th:first-child,
 td:first-child {
@@ -298,7 +298,7 @@ tbody tr {
   cursor: pointer;
 }
 tbody tr:hover {
-  background: #f8f7fc;
+  background: var(--row-hover);
 }
 tr.chosen {
   background: var(--primary-soft);

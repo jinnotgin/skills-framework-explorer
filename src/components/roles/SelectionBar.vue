@@ -96,24 +96,19 @@ watch(
 .count {
   flex: none;
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 4px;
-  min-height: 32px;
+  line-height: 32px;
   font-weight: 550;
 }
 .count:hover {
   color: var(--primary-strong);
 }
 .count b {
-  margin-right: 3px;
-  min-width: 22px;
-  padding: 0 6px;
-  border-radius: 11px;
-  background: var(--primary);
-  color: white;
-  font-size: 12px;
-  line-height: 22px;
-  text-align: center;
+  color: var(--primary-strong);
+  font-size: 15px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
 }
 ul {
   display: flex;
@@ -166,7 +161,7 @@ small {
   border-radius: 8px;
 }
 .remove:hover {
-  background: #ddd6ff;
+  background: var(--primary-soft-strong);
 }
 p {
   flex: 1;
@@ -218,6 +213,9 @@ p {
   .count {
     min-width: 42px;
     min-height: 42px;
+  }
+  .count {
+    line-height: 42px;
   }
 }
 @media (max-width: 350px) {

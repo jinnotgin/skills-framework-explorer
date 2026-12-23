@@ -210,7 +210,7 @@ p {
 }
 .open:hover,
 .remove:hover {
-  background: #f0eff9;
+  background: var(--hover);
 }
 @media (max-width: 1023px) {
   .menu {

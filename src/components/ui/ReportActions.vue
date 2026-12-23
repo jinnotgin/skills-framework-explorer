@@ -167,7 +167,7 @@ async function download(format: 'Excel' | 'Summary' | 'Requirements' | 'Copy' | 
 .export-options,
 .feedback {
   background: white;
-  border: 1px solid #d9deea;
+  border: 1px solid var(--line-control);
   border-radius: 10px;
   box-shadow: 0 8px 30px #1b20351a;
   padding: 5px;
@@ -191,7 +191,7 @@ async function download(format: 'Excel' | 'Summary' | 'Requirements' | 'Copy' | 
 }
 .scope {
   padding: 7px 10px 9px;
-  border-bottom: 1px solid #e6e8f0;
+  border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 .scope small {

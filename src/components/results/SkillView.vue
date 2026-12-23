@@ -419,7 +419,7 @@ onBeforeUnmount(() => {
   flex: none;
   padding: 3px;
   border-radius: 9px;
-  background: #ebebf2;
+  background: var(--surface-track);
 }
 .scope button {
   min-height: 29px;
@@ -456,7 +456,7 @@ onBeforeUnmount(() => {
 th {
   position: sticky;
   top: 0;
-  background: #f5f5f9;
+  background: var(--surface-head);
   z-index: 2;
   height: 37px;
   font-size: 12px;
@@ -475,7 +475,7 @@ th[aria-sort='none'] svg {
 td,
 th {
   padding: 0 12px;
-  border-bottom: 1px solid #e8e9ef;
+  border-bottom: 1px solid var(--line);
   text-align: left;
 }
 tr[data-index] {
@@ -483,7 +483,7 @@ tr[data-index] {
 }
 tr[data-index]:hover,
 tr:focus-within {
-  background: #f6f6fb;
+  background: var(--row-hover);
 }
 tr.active {
   background: var(--primary-soft);
@@ -518,7 +518,7 @@ small {
   line-height: 21px;
   font-weight: 600;
   color: var(--primary-strong);
-  background: #f0edff;
+  background: var(--primary-soft);
   text-align: center;
   border-radius: 5px;
   font-size: 12px;

@@ -478,7 +478,7 @@ li {
   padding-left: 2px;
 }
 li::marker {
-  color: #9289bc;
+  color: var(--brand);
 }
 details {
   border-top: 1px solid var(--border-default);

@@ -317,7 +317,7 @@ function requirementRows() {
   gap: 2px;
   padding: 3px;
   border-radius: 8px;
-  background: #ebebf2;
+  background: var(--surface-track);
 }
 .quick-filters button,
 .filter-choice {
@@ -353,7 +353,7 @@ function requirementRows() {
   flex: none;
 }
 .filter-choice:hover {
-  background: #f0eff9;
+  background: var(--hover);
 }
 .filter-choice.refined {
   background: var(--primary-soft);

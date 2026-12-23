@@ -325,7 +325,7 @@ li {
   cursor: pointer;
 }
 li.active {
-  background: #f1effb;
+  background: var(--hover);
 }
 li[aria-selected='true'] {
   color: var(--primary-strong);
@@ -339,7 +339,7 @@ li[aria-selected='true'] {
   height: 16px;
 }
 .mark.box {
-  border: 1.5px solid #b9bccb;
+  border: 1.5px solid var(--line-check);
   border-radius: 4px;
 }
 [aria-selected='true'] .mark.box {

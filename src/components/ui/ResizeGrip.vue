@@ -60,7 +60,7 @@ function move(e: PointerEvent) {
   width: 2px;
   margin: 10px auto;
   height: calc(100% - 20px);
-  background: #d1d3df;
+  background: var(--line-control);
 }
 aside > .left::before {
   margin: 0 auto;

@@ -66,7 +66,7 @@ label {
   cursor: pointer;
 }
 label:hover {
-  background: #f5f4fa;
+  background: var(--surface-head);
 }
 label.on {
   background: var(--primary-soft);

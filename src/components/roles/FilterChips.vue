@@ -32,7 +32,7 @@ button {
   text-align: left;
 }
 button:hover {
-  background: #ddd6ff;
+  background: var(--primary-soft-strong);
 }
 span {
   max-width: min(300px, 60vw);

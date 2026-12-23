@@ -3,7 +3,8 @@
 @tailwind utilities;
 
 :root {
-  --bg-app: #f7f8fa;
+  /* The whole palette lives here. The icons and social card repeat it in public/favicon.svg and scripts/brand/og.html. */
+  --bg-app: #f6f8fa;
   --bg-subtle: #e4edf9;
   --bg-muted: #dbe7fb;
   --surface-default: #ffffff;
@@ -12,12 +13,32 @@
   --surface-overlay: rgba(255, 255, 255, 0.9);
   --border-default: #dce2e9;
   --border-strong: #bfd1e8;
-  --text-primary: #1d2031;
-  --text-secondary: #50556b;
+  --text-primary: #17222f;
+  --text-secondary: #46566a;
   --text-muted: #56697c;
-  --primary: #5740dd;
-  --primary-strong: #503ac4;
-  --primary-soft: #eeebff;
+  --primary: #0575c4;
+  --primary-strong: #0762a6;
+  --primary-soft: #e2f0ff;
+  --primary-dark: #064d83;
+  --primary-soft-strong: #cbe4fd;
+  --rail: #10202f;
+  --rail-hover: #24384b;
+  --rail-text: #bccad8;
+  --brand-light: #8fc6ff;
+  --brand: #5cabf8;
+  --hover: #ecf4fb;
+  --row-hover: #f5f9fd;
+  --surface-head: #f2f6fa;
+  --surface-track: #e6ecf3;
+  --line: #e5ebf1;
+  --line-control: #d7dfe8;
+  --line-check: #8093a6;
+  --level-1: #6db1e4;
+  --level-2: #4a9ad6;
+  --level-3: #2183c9;
+  --level-4: #0b6cb3;
+  --level-5: #07548c;
+  --level-6: #063c65;
   --success: #188038;
   --success-soft: #e6f4ea;
   --warning: #b06000;
@@ -342,12 +363,12 @@ input {
   background: white;
   border-bottom: 1px solid var(--border-default);
   height: 56px;
-  padding: 0 22px;
+  padding: 0 24px;
   flex: none;
-  color: #696e80;
+  color: var(--text-muted);
 }
 .mast h1 {
-  color: #191b2a;
+  color: var(--text-primary);
   font-size: 15px;
   letter-spacing: -0.45px;
   font-weight: 680;
@@ -368,7 +389,7 @@ input {
 .mast button:hover,
 .icon-btn:hover,
 .action:hover {
-  background: #f0eff9;
+  background: var(--hover);
 }
 .mast nav {
   position: fixed;
@@ -378,8 +399,8 @@ input {
   flex-direction: column;
   gap: 6px;
   padding: 82px 7px 0;
-  background: #1d1e31;
-  color: #c3c4d7;
+  background: var(--rail);
+  color: var(--rail-text);
 }
 .mast a {
   display: flex;
@@ -398,17 +419,18 @@ input {
   stroke-width: 1.75;
 }
 .mast a:hover {
-  background: #32334d;
+  background: var(--rail-hover);
 }
 .mast a.router-link-active {
-  background: #c2b2ff;
-  color: #1a2633;
+  background: var(--brand-light);
+  color: var(--text-primary);
   font-weight: 650;
 }
 .brand-mark {
   position: fixed;
   z-index: 42;
-  top: 19px;
+  /* 27px tall, centred on the 56px header beside it. */
+  top: 14.5px;
   left: 25px;
   display: grid;
   gap: 3px;
@@ -417,12 +439,12 @@ input {
 .brand-mark i {
   height: 7px;
   width: 27px;
-  background: #c2b2ff;
+  background: var(--brand-light);
   border-radius: 2px;
 }
 .brand-mark i:nth-child(2) {
   width: 20px;
-  background: #ad99ff;
+  background: var(--brand);
 }
 .brand-mark i:last-child {
   width: 13px;
@@ -439,7 +461,7 @@ input {
 .find svg,
 .find kbd {
   position: absolute;
-  color: #727589;
+  color: var(--text-muted);
 }
 .find svg {
   left: 10px;
@@ -448,7 +470,7 @@ input {
   right: 8px;
   font-size: 11px;
   padding: 0 5px;
-  border: 1px solid #dddfe6;
+  border: 1px solid var(--line-control);
   border-radius: 4px;
 }
 .find input.field {
@@ -457,9 +479,9 @@ input {
 .field,
 .action,
 .icon-btn {
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--line-control);
   border-radius: 7px;
-  color: #393c52;
+  color: var(--text-primary);
   background: #fff;
   font-size: 12px;
 }
@@ -482,7 +504,7 @@ input {
 }
 .view-title p {
   margin-top: 4px;
-  color: #686b80;
+  color: var(--text-muted);
   font-size: 12px;
 }
 .report-tools,
@@ -493,12 +515,12 @@ input {
   justify-content: center;
 }
 .excel-btn {
-  background: #5942d7;
+  background: var(--primary);
   color: white;
-  border: 1px solid #4a34bf;
+  border: 1px solid var(--primary-strong);
 }
 .excel-btn:hover {
-  background: #412cb2;
+  background: var(--primary-dark);
 }
 .page-panel,
 .table-shell {
@@ -506,17 +528,17 @@ input {
   box-shadow: 0 2px 4px #1e244005;
 }
 .dense-table th {
-  background: #f5f5f9;
-  color: #585c73;
+  background: var(--surface-head);
+  color: var(--text-secondary);
   font-weight: 570;
   padding: 11px 15px;
 }
 .dense-table td {
   padding: 10px 15px;
-  border-color: #ebebf1;
+  border-color: var(--line);
 }
 .matrix .link {
-  color: #25263b;
+  color: var(--text-primary);
   font-weight: 560;
   letter-spacing: -0.15px;
 }
@@ -542,7 +564,7 @@ input {
   background: #e98a35;
 }
 .sector-tag[data-color='3']::before {
-  background: #4088de;
+  background: #8a9a2b;
 }
 .sector-tag[data-color='4']::before {
   background: #d6689d;
@@ -550,7 +572,7 @@ input {
 .matrix th b {
   font-weight: 640;
   font-size: 13px;
-  color: #292940;
+  color: var(--text-primary);
 }
 .matrix th small {
   font-weight: 400;
@@ -566,21 +588,21 @@ input {
   flex-wrap: wrap;
 }
 .level-mark {
-  --tone: #7966ce;
+  --tone: var(--level-3);
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  color: #35334b;
+  color: var(--text-primary);
 }
-.level-mark { white-space:nowrap; --tone: #5844c6; }
-.level-mark[data-level='1'] {--tone:#9b8fe1}
-.level-mark[data-level='2'] {--tone:#8677d8}
-.level-mark[data-level='3'] {--tone:#715ecf}
-.level-mark[data-level='5'] {--tone:#4634a4}
-.level-mark[data-level='6'] {--tone:#32237c}
+.level-mark { white-space:nowrap; --tone: var(--level-4); }
+.level-mark[data-level='1'] {--tone:var(--level-1)}
+.level-mark[data-level='2'] {--tone:var(--level-2)}
+.level-mark[data-level='3'] {--tone:var(--level-3)}
+.level-mark[data-level='5'] {--tone:var(--level-5)}
+.level-mark[data-level='6'] {--tone:var(--level-6)}
 .meter {
   display: inline-flex;
   gap: 2px;
@@ -589,7 +611,7 @@ input {
   width: 5px;
   height: 14px;
   /* Translucent, so unfilled steps stay visible on tinted rows and cells. */
-  background: rgb(63 55 130 / 0.14);
+  background: rgb(16 72 120 / 0.14);
   border-radius: 1.5px;
 }
 .meter i.filled {
@@ -612,7 +634,7 @@ input {
   }
   .mast {
     gap: 6px;
-    padding: 0 9px;
+    padding: 0 10px;
   }
   .workspace-surface {
     padding: 14px 10px;
@@ -656,13 +678,13 @@ input {
   outline-offset: -2px;
 }
 .matrix tbody tr:hover td {
-  background: #f8f7fc;
+  background: var(--row-hover);
 }
 .matrix tbody tr.active td {
   background: var(--primary-soft);
 }
 .matrix tbody td:has(> .matrix-levels:hover) {
-  background: #e9e4ff;
+  background: var(--primary-soft-strong);
 }
 .matrix tbody td.open {
   box-shadow: inset 0 0 0 2px var(--primary);
@@ -691,7 +713,7 @@ input {
 @container (max-width:820px) {
   .role-skills-table .meter {display:none}
   .role-skills-table :is(th,td) {padding:6px;font-size:12px}
-  .role-skills-table .level-mark {color:#4c39ab;font-size:11px}
+  .role-skills-table .level-mark {color:var(--primary-strong);font-size:11px}
   .role-skills-table :is(col,th,td):nth-child(2),.role-skills-table :is(col,th,td):nth-child(4) {display:none}
   .role-skills-table .role-skills-table-levels-column {width:100px}
   .mobile-context {display:block;font-size:11px;color:var(--text-muted)}
@@ -700,7 +722,7 @@ input {
   .matrix :is(th,td):first-child {min-width:130px}
 }
 @media (max-width:1023px) {
-  .bottom-nav-btn.active {color:#4c36c1;background:#efedff}
+  .bottom-nav-btn.active {color:var(--primary-strong);background:var(--primary-soft)}
 }
 
 /* The scrolling pane has 20px of padding. Pin past it so rows cannot show above the header. */

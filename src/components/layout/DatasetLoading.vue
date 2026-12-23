@@ -71,7 +71,7 @@ p {
   margin: 24px 0 9px;
   overflow: hidden;
   border-radius: 4px;
-  background: #e4e1f5;
+  background: var(--surface-track);
 }
 .track i {
   display: block;
