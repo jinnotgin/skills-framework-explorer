@@ -74,14 +74,16 @@
           <div
             v-for="status in fileStatuses"
             :key="status.label"
-            class="rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-default)] px-3 py-3 text-sm"
+            class="flex flex-col rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-default)] px-3 py-3 text-sm"
           >
             <div class="text-[var(--text-secondary)]">{{ status.label }}</div>
-            <div v-if="status.filename" class="mt-1 truncate text-xs text-[var(--text-muted)]" :title="status.filename">{{ status.filename }}</div>
-            <div class="mt-2">
-              <span class="badge" :class="status.loaded ? 'badge-success' : 'badge-primary'">
-                {{ status.loaded ? 'Loaded' : 'Missing' }}
-              </span>
+            <div class="mt-auto pt-1">
+              <div v-if="status.filename" class="truncate text-xs text-[var(--text-muted)]" :title="status.filename">{{ status.filename }}</div>
+              <div class="mt-2">
+                <span class="badge" :class="status.loaded ? 'badge-success' : 'badge-primary'">
+                  {{ status.loaded ? 'Loaded' : 'Missing' }}
+                </span>
+              </div>
             </div>
           </div>
         </div>
