@@ -129,6 +129,7 @@ export async function loadPreloadedDatasetMetadata(
 
   return {
     generatedAt: parsed.generatedAt,
+    sources: Array.isArray(parsed.sources) ? parsed.sources : [],
   };
 }
 

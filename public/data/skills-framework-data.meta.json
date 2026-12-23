@@ -5,6 +5,9 @@
     {
       "file": "https://file.go.gov.sg/jobsandskills-skillsfuture-skills-framework-dataset.xlsx",
       "sha256": "766fe0bf623a1883a4962cad4a876a2b9ac9c0fee820b40c93e62bffee477e2a",
+      "kind": "framework",
+      "version": "Q3 2026",
+      "versionSource": "publisher",
       "sheets": [
         "Job Role_Description",
         "Job Role_TSC_CCS",
@@ -15,6 +18,9 @@
     {
       "file": "https://file.go.gov.sg/jobsandskills-skillsfuture-unique-skills-list.xlsx",
       "sha256": "41694821348b12f0f40921442f68b8877587bbc6c7fa370f16188916cd628bf0",
+      "kind": "unique",
+      "version": "Sep 2026",
+      "versionSource": "publisher",
       "sheets": [
         "Unique Skills List"
       ]
@@ -22,6 +28,9 @@
     {
       "file": "https://file.go.gov.sg/jobsandskills-skillsfuture-tsc-to-unique-skills-mapping.xlsx",
       "sha256": "f46bbad2fd336eafc9e00053ce147a267893519cfc8fd3e82ffdeeab863b2aa4",
+      "kind": "tscMap",
+      "version": "Jun 2026",
+      "versionSource": "publisher",
       "sheets": [
         "data"
       ]

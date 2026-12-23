@@ -19,7 +19,10 @@
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-secondary)]">
           <div>
             <span class="font-medium text-[var(--text-primary)]">Source:</span>
-            {{ datasetModeLabel }} {{ datasetStore.generatedAt.slice(0,10) }}
+            {{ datasetModeLabel }}
+            <span v-if="datasetStore.importMode === 'preloaded' && datasetStore.generatedAt">
+              · Built {{ datasetStore.generatedAt.slice(0, 10) }}
+            </span>
           </div>
           <button v-if="canExportUploadedJson" class="link" @click="restoreBundle">Use bundled data</button>
           <button
@@ -42,8 +45,7 @@
 
         <div v-if="datasetStore.importMode === 'preloaded'" class="text-xs leading-5">
           <a class="link" href="https://jobsandskills.swda.gov.sg/skills-frameworks" target="_blank" rel="noreferrer">Official workbooks ↗</a>
-          · <a class="link" :href="manifest" target="_blank" rel="noreferrer">Source files and checksums ↗</a>
-          <p>The date shows when this bundle was built. “Mapping only” identifies a title absent from the unique skills list.</p>
+          <p>“Mapping only” identifies a title absent from the unique skills list.</p>
         </div>
         <label
           class="upload-zone relative block rounded-[8px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-4 py-6 text-center transition-colors"
@@ -125,21 +127,20 @@ const datasetModeLabel = computed(() => {
     return 'Uploaded workbooks';
   }
   if (datasetStore.importMode === 'preloaded') {
-    return datasetStore.dataSource === 'fallback-memory' ? 'Bundled dataset (fallback memory mode)' : 'Bundled dataset (IndexedDB cache)';
+    return 'Bundled dataset';
   }
   return 'No dataset loaded';
 });
 
 const fileStatuses = computed(() => [
-  { label: 'Skills framework dataset', loaded: datasetStore.workbookStatus.framework.loaded, filename: datasetStore.workbookStatus.framework.filename },
-  { label: 'TSC to unique skills mapping', loaded: datasetStore.workbookStatus.tscMap.loaded, filename: datasetStore.workbookStatus.tscMap.filename },
-  { label: 'Unique skills list', loaded: datasetStore.workbookStatus.unique.loaded, filename: datasetStore.workbookStatus.unique.filename },
+  { label: 'Skills Framework Dataset', loaded: datasetStore.workbookStatus.framework.loaded, filename: datasetStore.workbookStatus.framework.filename },
+  { label: 'TSC to Unique Skills Mapping File', loaded: datasetStore.workbookStatus.tscMap.loaded, filename: datasetStore.workbookStatus.tscMap.filename },
+  { label: 'Unique Skills List', loaded: datasetStore.workbookStatus.unique.loaded, filename: datasetStore.workbookStatus.unique.filename },
 ]);
 
 const canExportUploadedJson = computed(() => datasetStore.importMode === 'upload' && Boolean(datasetStore.dataset));
 const uploadProgressMessage = computed(() => datasetStore.uploadProgress.message || 'Processing uploaded workbooks.');
 
-const manifest = import.meta.env.BASE_URL + 'data/skills-framework-data.meta.json';
 async function restoreBundle() {
   explorerStore.resetForDatasetChange();
   uiStore.setDataModalOpen(false);

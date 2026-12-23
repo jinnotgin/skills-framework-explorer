@@ -210,7 +210,7 @@ export class PreloadedDatasetRepository {
     };
   }
 
-  async syncPreloadedDataset(): Promise<void> {
+  async syncPreloadedDataset(): Promise<PreloadedDatasetMetadata | null> {
     this.emitStatus('checking');
     const metadata = await loadPreloadedDatasetMetadata().catch(() => null);
 
@@ -236,7 +236,6 @@ export class PreloadedDatasetRepository {
 
       this.activateIndexedDb(currentMeta.generatedAt);
       this.emitStatus('ready');
-      return;
     } catch (error) {
       this.emitStatus('downloading');
       const models = await loadDatasetForRebuild(metadata, this.progressListener);
@@ -251,6 +250,7 @@ export class PreloadedDatasetRepository {
 
       this.emitStatus('ready');
     }
+    return metadata;
   }
 
   async getDatasetMeta(): Promise<DatasetMetaSnapshot | null> {

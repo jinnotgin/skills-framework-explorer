@@ -1,3 +1,4 @@
+import { workbookRelease } from './workbook-release.ts';
 import { sheetNames as sheets, normalizeWorkbookRows } from '../src/lib/skills-framework/workbookSchema.ts';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -76,17 +77,20 @@ async function discover() {
 }
 
 async function refresh(old) {
+  const overrides = JSON.parse(await readFile('scripts/workbook-versions.json', 'utf8'));
   const local = process.argv.slice(2);
   const files = local.length ? local : await discover();
   if (!Array.isArray(files) || files.length !== 3) throw Error('Expected three official workbooks. Set SKILLS_WORKBOOK_URLS.');
   const raw = {};
   const sources = [];
   for (const file of files) {
-    const bytes = local.length ? await readFile(file) : Buffer.from(await (await get(file)).arrayBuffer());
+    const response = local.length ? null : await get(file);
+    const bytes = response ? Buffer.from(await response.arrayBuffer()) : await readFile(file);
+    const sha256 = hash(bytes);
     const auditDir = process.env.SKILLS_AUDIT_DIR;
     if (auditDir) {
       await mkdir(auditDir, { recursive: true });
-      await writeFile(join(auditDir, hash(bytes) + '.xlsx'), bytes);
+      await writeFile(join(auditDir, sha256 + '.xlsx'), bytes);
     }
     const workbook = XLSX.read(bytes, { type: 'buffer' });
     const names = [];
@@ -98,12 +102,21 @@ async function refresh(old) {
       names.push(name);
     }
     if (!names.length) throw Error('Unrecognised workbook');
-    sources.push({ file: local.length ? file.split('/').pop() : file.split('?')[0], sha256: hash(bytes), sheets: names });
+    const kind = names.some((name) => sheets.jobRoleDescriptions.includes(name)) ? 'framework'
+      : names.some((name) => sheets.uniqueSkillsList.includes(name)) ? 'unique' : 'tscMap';
+    const release = workbookRelease(kind, workbook.Props?.ModifiedDate, response?.headers.get('last-modified'), overrides[sha256]);
+    sources.push({ file: local.length ? file.split('/').pop() : file.split('?')[0], sha256, kind, ...release, sheets: names });
   }
   const data = normalizeWorkbookRows(raw);
   const report = await validate(data);
   const changed = Object.keys(sheets).filter((k) => hash(JSON.stringify(old[k])) !== hash(JSON.stringify(data[k])));
-  if (!changed.length) return console.log('No data changes');
+  if (!changed.length) {
+    // A publisher can reissue a workbook without changing the normalized rows.
+    const meta = JSON.parse(await readFile(base + '.meta.json', 'utf8'));
+    if (JSON.stringify(meta.sources) === JSON.stringify(sources)) return console.log('No data changes');
+    await writeFile(base + '.meta.json', JSON.stringify({ ...meta, sources }, null, 2) + '\n');
+    return console.log('Updated workbook metadata only');
+  }
   const changes = {};
   for (const [k, id] of [
     ['jobRoleDescriptions', role],

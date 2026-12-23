@@ -13,6 +13,7 @@ import type {
   ImportMode,
   NormalizedDataset,
   PreloadedDataSource,
+  PreloadedDatasetMetadata,
   RoleKey,
   RoleSummary,
   SkillIndexRecord,
@@ -50,12 +51,13 @@ function emptyWorkbookStatus(): Record<WorkbookKind, WorkbookStatus> {
   };
 }
 
-function preloadedWorkbookStatus(): Record<WorkbookKind, WorkbookStatus> {
-  return {
-    framework: { loaded: true, filename: 'Bundled dataset' },
-    tscMap: { loaded: true, filename: 'Bundled dataset' },
-    unique: { loaded: true, filename: 'Bundled dataset' },
-  };
+function preloadedWorkbookStatus(sources: PreloadedDatasetMetadata['sources'] = []): Record<WorkbookKind, WorkbookStatus> {
+  const status = emptyWorkbookStatus();
+  for (const kind of Object.keys(status) as WorkbookKind[]) {
+    const version = sources.find((source) => source.kind === kind)?.version;
+    status[kind] = { loaded: true, filename: version || 'Version unavailable' };
+  }
+  return status;
 }
 
 function buildRoleLookup(roles: RoleSummary[]) {
@@ -203,7 +205,7 @@ export const useDatasetStore = defineStore('dataset', {
       );
 
       try {
-        await preloadedDatasetRepository.syncPreloadedDataset();
+        const manifest = await preloadedDatasetRepository.syncPreloadedDataset();
         const [meta, roles] = await Promise.all([
           preloadedDatasetRepository.getDatasetMeta(),
           preloadedDatasetRepository.getRolesCatalog(),
@@ -212,7 +214,7 @@ export const useDatasetStore = defineStore('dataset', {
         this.importMode = 'preloaded';
         this.dataSource = meta?.source ?? 'indexeddb';
         this.generatedAt = meta?.generatedAt ?? '';
-        this.workbookStatus = preloadedWorkbookStatus();
+        this.workbookStatus = preloadedWorkbookStatus(manifest?.generatedAt === this.generatedAt ? manifest.sources : undefined);
         this.setRoleCatalog(roles);
         this.syncState = 'ready';
 

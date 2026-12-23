@@ -11,6 +11,7 @@ export type PreloadedDataSource = 'indexeddb' | 'fallback-memory';
 export type DatasetSyncState = 'idle' | 'checking' | 'downloading' | 'rebuilding' | 'ready' | 'error';
 
 export interface PreloadedDatasetMetadata {
+  sources?: { kind: WorkbookKind; version: string | null }[];
   generatedAt: string;
 }
 
