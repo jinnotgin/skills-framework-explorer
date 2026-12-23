@@ -10,7 +10,7 @@ import DetailPanel from '../../src/components/detail/DetailPanel.vue';
 import { useDatasetStore } from '../../src/stores/dataset';
 import { useExplorerStore } from '../../src/stores/explorer';
 
-async function setup(count = 1, page: 'roles' | 'skills' | 'compare' = 'skills') {
+async function setup(count = 1, page: 'roles' | 'skills' | 'compare' = 'skills', splitLevels = false) {
   const Results = { roles: RoleView, skills: SkillView, compare: CompareView }[page];
   const pinia = createPinia();
   const store = useExplorerStore(pinia);
@@ -21,16 +21,23 @@ async function setup(count = 1, page: 'roles' | 'skills' | 'compare' = 'skills')
   await router.push('/' + page);
   const roles = ['Product Manager', 'Designer'].map((role) => ({ Sector: 'Design', Track: 'Business', 'Job Role': role }));
   const names = ['Communication', 'Facilitation', 'Collaboration'];
+  const requirements = names.map((name, i) => ({ 'TSC_CCS Code': name, 'Proficiency Level': String(i + 1) }));
+  const higher = { 'TSC_CCS Code': 'Collaboration', 'Proficiency Level': '5' };
+  const competencies = splitLevels ? [...requirements, higher] : requirements;
   const data = createNormalizedDataset({
     jobRoleDescriptions: roles,
-    jobRoleTcsCcs: roles.flatMap((r) =>
-      names.map((name, i) => ({ ...r, 'TSC_CCS Code': name, 'Proficiency Level': String(i + 1) })),
+    jobRoleTcsCcs: roles.flatMap(r =>
+      requirements.map(item => ({
+        ...r,
+        ...(splitLevels && r['Job Role'] === 'Designer' && item['TSC_CCS Code'] === 'Collaboration' ? higher : item),
+      })),
     ),
-    tscToUnique: names.map((name, i) => ({ tsc_code: name, proficiency_level: String(i + 1), parent_skill_title: name })),
-    tscKAndA: names.map((name, i) => ({
-      'TSC_CCS Code': name,
-      'Proficiency Level': String(i + 1),
-      'Knowledge / Ability Items': 'Learn ' + name,
+    tscToUnique: competencies.map(item => ({
+      tsc_code: item['TSC_CCS Code'], proficiency_level: item['Proficiency Level'], parent_skill_title: item['TSC_CCS Code'],
+    })),
+    tscKAndA: competencies.map(item => ({
+      ...item,
+      'Knowledge / Ability Items': 'Learn ' + item['TSC_CCS Code'] + ' ' + item['Proficiency Level'],
     })),
     uniqueSkillsList: [],
     jobRoleCwfKt: [],
@@ -95,11 +102,25 @@ describe('skill index and reader', () => {
     expect(document.activeElement?.getAttribute('data-reader-key')).toBe(key);
     view.unmount();
   });
+  it('switches from one focused role to the requirements of another level', async () => {
+    const { view, store } = await setup(2, 'compare', true);
+    await view.get('tbody tr').trigger('click');
+    const levels = view.findAll('.reader .level-choice');
+    expect(levels.map(el => el.text())).toEqual(['Level 3', 'Level 5']);
+    await view.get('.reader .role-choice').trigger('click');
+    expect(store.detail.roleKey).toBeTruthy();
+    await levels[1].trigger('click');
+    expect(store.detail.roleKey).toBeNull();
+    expect(view.get('.reader .statements').text()).toContain('Learn Collaboration 5');
+    view.unmount();
+  });
+
   it('shows every compared role in the reader and narrows to one on request', async () => {
     const { view, store } = await setup(2, 'compare');
     await view.get('tbody tr').trigger('click');
-    const columns = () => view.findAll('.reader .columns button');
-    expect(columns().map((el) => el.text())).toEqual(['DesignerBusiness · DesignLevel 3', 'Product ManagerBusiness · DesignLevel 3']);
+    const columns = () => view.findAll('.reader .role-choice');
+    expect(view.findAll('.reader .level-choice').map(el => el.text())).toEqual(['Level 3']);
+    expect(columns().map(el => el.text())).toEqual(['Designer', 'Product Manager']);
     await columns()[1].trigger('click');
     expect(store.detail.roleKey).toBe(store.analyzedRoleKeys[1]);
     await columns()[1].trigger('click');

@@ -68,16 +68,22 @@
           <span v-if="flags.casl" class="badge badge-success">CASL</span>
         </div>
         <p v-if="skill.description">{{ skill.description }}</p>
-        <ul v-if="columns.length" class="columns" aria-label="Levels by role">
-          <li v-for="column in columns" :key="column.key">
-            <button
-              :disabled="!column.assigned"
-              :aria-pressed="detail.roleKey === column.key"
-              :title="column.assigned ? (detail.roleKey === column.key ? 'Show every role' : 'Show only what this role needs') : undefined"
-              @click="focusRole(column.key)"
-            >
-              <span>{{ column.name }}<small>{{ column.context }}</small></span><strong>{{ column.levels }}</strong>
+        <ul v-if="levelGroups.length" class="columns" aria-label="Roles by proficiency level">
+          <li v-for="group in levelGroups" :key="group.label">
+            <button v-if="group.level !== null" class="level-choice"
+              :aria-pressed="activeLevel === group.level" @click="showLevel(group.level)">
+              {{ group.label }}
             </button>
+            <span v-else class="level-status">{{ group.label }}</span>
+            <div>
+              <button v-for="role in group.roles" :key="role.key" class="role-choice"
+                :disabled="!role.assigned"
+                :aria-pressed="detail.roleKey === role.key && activeLevel === group.level"
+                :title="[role.context, role.assigned ? (detail.roleKey === role.key ? 'Show every role' : 'Focus on this role') : ''].filter(Boolean).join(' · ')"
+                @click="focusRole(role.key, group.level)">
+                {{ role.name }}<small v-if="role.duplicate">{{ role.context }}</small>
+              </button>
+            </div>
           </li>
         </ul>
         <dl v-else-if="roleSkillDetail && detail.roleKey && analysisResults" class="assignments">
@@ -85,7 +91,7 @@
           <dd>{{ formatLevelSummary(roleSkillDetail.proficiencyLevels) }}</dd>
         </dl>
         <section v-if="current" class="proficiency">
-          <div class="level-options" role="group" aria-label="Proficiency levels">
+          <div v-if="!levelGroups.length" class="level-options" role="group" aria-label="Proficiency levels">
             <button v-for="level in levels" :key="level" :aria-pressed="activeLevel === level" @click="activeLevel = level">
               {{ formatLevelHeading(level) }}
             </button>
@@ -109,7 +115,7 @@
             <code>{{ t.code }}</code> {{ t.title }}
           </div>
         </details>
-        <details v-if="!columns.length && skillCentricDetail?.roles.length" open>
+        <details v-if="!levelGroups.length && skillCentricDetail?.roles.length" open>
           <summary>
             Required by {{ skillCentricDetail.roles.length }} {{ skillCentricDetail.roles.length === 1 ? 'role' : 'roles' }}
           </summary>
@@ -132,7 +138,7 @@ import ResizeGrip from '../ui/ResizeGrip.vue';
 import { useRoute } from 'vue-router';
 
 import { scopeSkill, unusable } from '../../lib/skills-framework/workbench';
-import { formatLevelHeading, formatLevelSummary, formatRoleLabel } from '../../lib/skills-framework/utils';
+import { formatLevelHeading, formatLevelSummary, formatRoleLabel, sortLevels } from '../../lib/skills-framework/utils';
 import { useReaderResults } from '../../composables/useReaderResults';
 import { useExplorerStore } from '../../stores/explorer';
 import { useUiStore } from '../../stores/ui';
@@ -158,28 +164,48 @@ const roleSkillDetail = computed(() => {
   );
 });
 
-// Compare keeps every role's level in view, whichever column was opened.
-const columns = computed(() => {
+const levelGroups = computed(() => {
   const results = analysisResults.value;
   if (route.name !== 'compare' || !results) return [];
-  const levels = results.roleKeys.map((key) => {
+  const names = results.roleKeys.map(key => results.roles[key].role);
+  const roles = results.roleKeys.map(key => {
     const role = results.roles[key];
-    const own = role.uniqueSkills.find((item) => item.skillKey === detail.value.skillKey);
+    const own = role.uniqueSkills.find(item => item.skillKey === detail.value.skillKey);
+    const unavailable = unusable(role);
     return {
       key,
       name: role.role,
+      duplicate: names.indexOf(role.role) !== names.lastIndexOf(role.role),
       context: [role.track, role.sector].filter(Boolean).join(' · '),
-      assigned: !!own && !unusable(role),
-      levels: unusable(role) ? 'N/A' : own ? formatLevelSummary(own.proficiencyLevels) : '—',
+      assigned: !!own && !unavailable,
+      levels: unavailable ? [] : own?.proficiencyLevels ?? [],
+      status: unavailable ? 'N/A' : own ? 'No level' : 'Not listed',
     };
   });
-  // Up to three roles keep the table's order. Longer lists start with the roles that need the skill.
-  return levels.length > 3 ? levels.sort((a, b) => Number(b.assigned) - Number(a.assigned)) : levels;
+  const required = sortLevels(roles.flatMap(role => role.levels)).map(level => ({
+    level,
+    label: formatLevelHeading(level),
+    roles: roles.filter(role => role.levels.includes(level)),
+  }));
+  const other = ['No level', 'Not listed', 'N/A'].map(label => ({
+    level: null,
+    label,
+    roles: roles.filter(role => !role.levels.length && role.status === label),
+  }));
+  return [...required, ...other.filter(group => group.roles.length)];
 });
-function focusRole(key: string) {
+
+function showLevel(level: string) {
   const { skillKey, skillTitle, roleKey } = detail.value;
-  if (roleKey === key) explorerStore.openSkillCentricDetail(skillKey, skillTitle);
+  if (roleKey) explorerStore.openSkillCentricDetail(skillKey, skillTitle);
+  activeLevel.value = level;
+}
+
+function focusRole(key: string, level: string | null) {
+  const { skillKey, skillTitle, roleKey } = detail.value;
+  if (roleKey === key && activeLevel.value === level) explorerStore.openSkillCentricDetail(skillKey, skillTitle);
   else explorerStore.openRoleSkillDetail(skillKey, skillTitle, key);
+  if (level !== null) activeLevel.value = level;
 }
 
 const skillCentricDetail = computed(() => {
@@ -229,7 +255,10 @@ const copyText = computed(() =>
     skill.value?.title,
     skill.value?.subtitle,
     skill.value?.description,
-    ...columns.value.map((column) => [column.name, column.context].filter(Boolean).join(' · ') + ' — ' + column.levels),
+    ...levelGroups.value.flatMap(group => [
+      group.label,
+      ...group.roles.map(role => [role.name, role.context].filter(Boolean).join(' · ')),
+    ]),
     formatLevelHeading(activeLevel.value),
     current.value?.proficiencyDescription,
     ...groups.value.flatMap((g) => [g.label, ...g.items]),
@@ -390,16 +419,34 @@ dd {
   border-radius: 9px;
 }
 .columns li {
-  margin: 0;
-  padding: 0;
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+  padding: 5px;
 }
-.columns button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
+.columns li + li {
+  border-top: 1px solid var(--border-default);
+}
+.level-status, .level-choice {
+  padding: 6px 4px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+.level-choice {
+  color: var(--primary-strong);
+  background: var(--primary-soft);
+}
+.level-choice[aria-pressed='true'] {
+  background: var(--primary);
+  color: white;
+}
+.role-choice {
+  display: block;
   width: 100%;
-  padding: 6px 9px;
+  padding: 7px 8px;
   border-radius: 6px;
   color: var(--text-primary);
   font-size: 12.5px;
@@ -407,28 +454,19 @@ dd {
   line-height: 1.35;
   text-align: left;
 }
-.columns button:not(:disabled):hover {
+.role-choice:not(:disabled):hover {
   background: var(--surface-muted);
 }
-.columns button[aria-pressed='true'] {
+.role-choice[aria-pressed='true'] {
   background: var(--primary-soft);
 }
-.columns button:disabled {
+.role-choice:disabled {
   opacity: 1;
   color: var(--text-muted);
 }
-.columns small {
+.role-choice small {
   display: block;
-  font-size: 11.5px;
   font-weight: 400;
-}
-.columns strong {
-  flex: none;
-  color: var(--primary-strong);
-  font-weight: 640;
-}
-.columns :disabled strong {
-  color: inherit;
 }
 .proficiency {
   margin: 20px 0;
