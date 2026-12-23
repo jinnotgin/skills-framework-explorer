@@ -91,11 +91,11 @@ footer .excel-btn {
   }
   .sheet {
     gap: 10px;
-    padding: 10px 10px 0;
+    padding: calc(10px + var(--safe-top)) calc(10px + var(--safe-right)) 0 calc(10px + var(--safe-left));
   }
   footer {
     margin: 0 -10px;
-    padding: 10px 14px;
+    padding: 10px 14px calc(10px + var(--safe-bottom));
   }
   footer .excel-btn {
     min-height: 44px;

@@ -1,7 +1,7 @@
 <template>
   <nav
     aria-label="Views"
-    class="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-default)] bg-[var(--surface-default)] px-2 py-2 lg:hidden"
+    class="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-default)] bg-[var(--surface-default)] pl-[calc(8px+var(--safe-left))] pr-[calc(8px+var(--safe-right))] pt-2 pb-[calc(8px+var(--safe-bottom))] lg:hidden"
   >
     <div class="grid grid-cols-3 gap-2">
       <RouterLink

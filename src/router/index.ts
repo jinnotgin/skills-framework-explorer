@@ -1,6 +1,8 @@
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router';
 import type { RouteLocationRaw } from 'vue-router';
 
+import { views } from '../lib/views';
+
 type RouteModuleLoader = () => Promise<unknown>;
 
 const loadRoleRoute: RouteModuleLoader = () => import('../views/RoleRoute.vue');
@@ -25,6 +27,12 @@ export const router = createRouter({
     { name: 'skills', path: '/skills', component: loadSkillsRoute, meta: { prefetch: loadSkillsRoute } },
     { path: '/:pathMatch(.*)*', redirect: '/roles' },
   ],
+});
+
+// Names tabs, bookmarks and browser history after the page.
+router.afterEach((to) => {
+  const view = views.find((item) => item.path === to.path);
+  document.title = (view ? view.label + ' · ' : '') + 'Skills Framework Explorer';
 });
 
 export function prefetchRouteComponents(to: RouteLocationRaw) {

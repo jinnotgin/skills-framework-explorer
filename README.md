@@ -59,6 +59,14 @@ The app supports two client-side data paths:
 - Use `APP_ROUTER_MODE=hash` on static hosts without SPA rewrite support, such as GitHub Pages project sites.
 - Leave `APP_ROUTER_MODE` unset to use standard history routing.
 
+- `APP_SITE_URL` sets the full address used for the social preview image. It defaults to the GitHub Pages site.
+
+## Install and offline use
+
+Browsers can install the app from `public/manifest.webmanifest`. Production builds also write `sw.js` (from `src/sw.js`), which keeps the app's own files for offline use. It loads pages from the network first, so a deploy shows on the next load. The framework data stays in IndexedDB, so the first visit needs a connection and later ones do not.
+
+The icons and social card are drawn from `public/favicon.svg` and `scripts/brand/og.html`. Run `node scripts/brand/render.mjs` after changing either.
+
 ## Notes
 
 - Firebase & Github Pages now serves the Vite build output from `dist/`.

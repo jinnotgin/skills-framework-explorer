@@ -198,11 +198,11 @@ p {
   /* A basket above the tab bar, always in reach while the page scrolls. */
   .selection-bar {
     position: fixed;
-    inset: auto 0 64px;
+    inset: auto 0 calc(64px + var(--safe-bottom));
     z-index: 39;
     gap: 8px;
     min-height: 56px;
-    padding: 6px 10px;
+    padding: 6px calc(10px + var(--safe-right)) 6px calc(10px + var(--safe-left));
     border-top: 1px solid var(--border-default);
     border-bottom: 0;
     box-shadow: 0 -4px 14px #1b20350d;

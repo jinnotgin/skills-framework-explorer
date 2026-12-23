@@ -521,6 +521,7 @@ code {
     inset: 0;
     z-index: 46;
     width: 100%;
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   }
 }
 </style>

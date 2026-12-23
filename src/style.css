@@ -26,6 +26,11 @@
   --danger-soft: #fce8e6;
   --overlay-scrim: rgba(17, 24, 39, 0.56);
   --shadow-subtle: none;
+  /* Space taken by a phone's notch and home bar, zero elsewhere. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 html,
@@ -599,6 +604,9 @@ input {
   }
 }
 @media (max-width: 1023px) {
+  .app-frame {
+    padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  }
   .brand-mark {
     display: none;
   }
@@ -725,4 +733,9 @@ input {
   max-width: 100%;
   text-align: left;
   pointer-events: none;
+}
+
+/* iPhones zoom the page when a focused field's text is smaller than 16px. */
+@media (max-width:1023px) and (pointer:coarse) {
+  input:is([type=search],[type=text],:not([type])) {font-size:16px !important}
 }
