@@ -14,7 +14,6 @@ import type {
 } from './types';
 
 const analysisCache = new WeakMap<NormalizedDataset, Map<string, AnalysisResults | null>>();
-const familyAggregateCache = new WeakMap<NormalizedDataset, Map<string, FamilyAggregate>>();
 const skillDefinitionCache = new WeakMap<NormalizedDataset, Map<string, SkillDefinition>>();
 
 interface FamilyProficiencyAggregate {
@@ -178,7 +177,7 @@ export function compareSkillEntries<T extends { title: string; subtitle: string;
   );
 }
 
-function buildSkillSubtitle(tscs: SkillTsc[], combinedFamilies: string[]): string {
+function buildSkillSubtitle(tscs: SkillTsc[], combinedFamilies: string[], listCodes = false): string {
   const sectors = Array.from(new Set(tscs.map((tsc) => tsc.sector).filter(Boolean))).sort((left, right) =>
     left.localeCompare(right),
   );
@@ -199,7 +198,7 @@ function buildSkillSubtitle(tscs: SkillTsc[], combinedFamilies: string[]): strin
     : tscs.every((t) => t.type.toLowerCase() === 'tsc')
       ? 'TSCs'
       : 'codes';
-  const codeLabel = codes.length === 0 ? '' : codes.length === 1 ? codes[0] : `${codes.length} ${codeType}`;
+  const codeLabel = listCodes || codes.length <= 1 ? codes.join(', ') : `${codes.length} ${codeType}`;
   const parts = [sectorLabel, familyLabel, codeLabel, tscs.some((t) => t.mappingOnly) ? 'Mapping only' : ''].filter(Boolean);
 
   return parts.join(' · ');
@@ -261,11 +260,6 @@ function buildFamilySignature(family: FamilyAggregate): string {
 }
 
 function getFamilyAggregates(dataset: NormalizedDataset): Map<string, FamilyAggregate> {
-  const cached = familyAggregateCache.get(dataset);
-  if (cached) {
-    return cached;
-  }
-
   const aggregates = new Map<string, FamilyAggregate>();
 
   for (const row of dataset.tscToUnique) {
@@ -318,7 +312,6 @@ function getFamilyAggregates(dataset: NormalizedDataset): Map<string, FamilyAggr
     pushUniqueText(proficiencyRecord.abilityItems, kAndA?.abilityItems ?? []);
   }
 
-  familyAggregateCache.set(dataset, aggregates);
   return aggregates;
 }
 
@@ -370,6 +363,49 @@ function makeFallbackSkillDefinition(
   };
 }
 
+// Q3 workbooks sometimes append "-1" to only some levels of one numeric
+// competency. Treat it as an alias only when both sets are complementary
+// and every underlying source record identifies the same competency.
+function reconcileLevelSuffixes(dataset: NormalizedDataset, aggregates: Map<string, FamilyAggregate>) {
+  const aliases = new Map<string, string>();
+  for (const [key, extra] of aggregates) {
+    if (!/^[A-Z]+-[A-Z]+-\*\d{3}-\d+\.\d+-1$/.test(extra.familyKey)) continue;
+    const base = aggregates.get(key.slice(0, -2));
+    if (!base || [...extra.levels].some((level) => base.levels.has(level))) continue;
+    if (
+      base.description !== extra.description ||
+      base.skillType !== extra.skillType ||
+      base.isEmerging !== extra.isEmerging ||
+      base.isCasl !== extra.isCasl
+    )
+      continue;
+    const codes = [...base.memberCodes, ...extra.memberCodes];
+    if (
+      !base.sector ||
+      !base.tscTitle ||
+      !base.tscDescription ||
+      !base.tscCategory ||
+      !codes.every((code) => {
+        const info = dataset.tscInfoByCode[code];
+        return (
+          info?.sector === base.sector &&
+          info.type === base.tscType &&
+          info.title === base.tscTitle &&
+          info.description === base.tscDescription &&
+          info.category === base.tscCategory
+        );
+      })
+    )
+      continue;
+    for (const level of extra.levels) base.levels.add(level);
+    for (const code of extra.memberCodes) base.memberCodes.add(code);
+    Object.assign(base.proficiencies, extra.proficiencies);
+    aliases.set(key, base.aggregateKey);
+    aggregates.delete(key);
+  }
+  return aliases;
+}
+
 function getSkillDefinitions(dataset: NormalizedDataset): Map<string, SkillDefinition> {
   const cached = skillDefinitionCache.get(dataset);
   if (cached) {
@@ -377,6 +413,7 @@ function getSkillDefinitions(dataset: NormalizedDataset): Map<string, SkillDefin
   }
 
   const familyAggregates = getFamilyAggregates(dataset);
+  const aliases = reconcileLevelSuffixes(dataset, familyAggregates);
   const grouped = new Map<string, { aggregate: FamilyAggregate; combinedFamilies: Set<string> }>();
 
   for (const aggregate of familyAggregates.values()) {
@@ -414,6 +451,7 @@ function getSkillDefinitions(dataset: NormalizedDataset): Map<string, SkillDefin
     }
   }
 
+  for (const [alias, base] of aliases) definitions.set(alias, definitions.get(base)!);
   skillDefinitionCache.set(dataset, definitions);
   return definitions;
 }
@@ -728,6 +766,14 @@ export function buildCompareRows(
     return compareSkillEntries(left, right);
   });
 
+  const seenTitles = new Set<string>();
+  const distinctVariants = new Set<string>();
+  for (const key of skillKeys) {
+    const { title } = skills1.get(key) ?? skills2.get(key)!;
+    if (seenTitles.has(title)) distinctVariants.add(title);
+    seenTitles.add(title);
+  }
+
   return skillKeys.map((skillKey) => {
     const skill1 = skills1.get(skillKey) ?? null;
     const skill2 = skills2.get(skillKey) ?? null;
@@ -736,7 +782,9 @@ export function buildCompareRows(
     return {
       skillKey,
       title: display.title,
-      subtitle: comparisonSubtitle(skill1, skill2),
+      subtitle: distinctVariants.has(display.title)
+        ? 'Variant · ' + buildSkillSubtitle([...(skill1?.tscs ?? []), ...(skill2?.tscs ?? [])], display.combinedFamilies, true)
+        : comparisonSubtitle(skill1, skill2),
       skill1,
       skill2,
       prof1: skill1

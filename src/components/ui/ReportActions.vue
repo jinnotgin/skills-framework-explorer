@@ -1,72 +1,189 @@
 <template>
-  <div class="report-tools">
-    <button
-      class="icon-btn"
-      :disabled="!enabled || busy"
-      aria-label="Copy table"
-      title="Copy table for spreadsheets"
-      @click="download('Copy')"
-    >
-      <Check v-if="status === 'Copied'" :size="16" /><Copy v-else :size="16" />
+  <div ref="root" class="report-tools" @keydown.esc.stop="close" @focusout="leave">
+    <button ref="trigger" class="excel-btn" :disabled="!count || busy" :aria-expanded="open" @click="open = !open">
+      <Download :size="15" />{{ busy ? 'Preparing…' : 'Export' }}<ChevronDown :size="14" />
     </button>
-    <button class="excel-btn" title="Download Excel workbook" :disabled="!enabled || busy" @click="download('Excel')">
-      <Download :size="15" />Excel
-    </button>
-    <button class="icon-btn" title="Download CSV" aria-label="Download CSV" :disabled="!enabled || busy" @click="download('CSV')">
-      <FileSpreadsheet :size="16" />CSV
-    </button>
-    <span role="status" class="text-xs">{{ status }}</span>
+    <div v-if="open" class="export-options" role="group" aria-label="Export options">
+      <div class="scope">
+        <strong
+          >{{ count.toLocaleString() }} {{ count === 1 ? 'result' : 'results' }} · {{ roles.length }}
+          {{ roles.length === 1 ? 'role' : 'roles' }}</strong
+        >
+        <small>{{ filter || 'All results' }}{{ name === 'Matrix' ? ' · All pages' : '' }}</small>
+      </div>
+      <button @click="download('Excel')"><FileSpreadsheet />Excel · Summary + requirements</button>
+      <button @click="download('Summary')"><FileText />CSV · Summary</button>
+      <button @click="download('Requirements')"><FileText />CSV · Full requirements</button>
+      <hr />
+      <button @click="download('Copy')"><Copy />Copy {{ visible ? 'visible page' : 'summary' }}</button>
+      <button @click="download('Details')"><ClipboardList />Copy full requirements</button>
+      <button v-if="json" @click="download('JSON')"><Braces />Copy JSON</button>
+    </div>
+    <span role="status" :class="{ feedback: status }">{{ status }}</span>
   </div>
 </template>
 <script setup lang="ts">
-import { Download, Copy, Check, FileSpreadsheet } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { Braces, ChevronDown, ClipboardList, Copy, Download, FileSpreadsheet, FileText } from 'lucide-vue-next';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useDatasetStore } from '../../stores/dataset';
-import { delimited } from '../../lib/skills-framework/report';
-const props = defineProps<{ name: string; enabled: boolean; rows: () => string[][]; details?: () => string[][] }>();
+import { csvRows, delimited, reportFilename } from '../../lib/skills-framework/report';
+const props = defineProps<{
+  name: string;
+  count: number;
+  roles: string[];
+  filter: string;
+  rows: () => string[][];
+  details: () => string[][] | Promise<string[][]>;
+  visible?: () => string[][];
+  json?: () => string;
+}>();
 const data = useDatasetStore();
-const formats = ['Excel', 'CSV', 'Copy'] as const;
 const status = ref(''),
-  busy = ref(false);
-async function download(format: (typeof formats)[number]) {
+  busy = ref(false),
+  open = ref(false);
+const root = ref<HTMLElement>(),
+  trigger = ref<HTMLButtonElement>();
+let timer: number;
+function close() {
+  if (open.value) {
+    open.value = false;
+    trigger.value?.focus();
+  }
+}
+function leave(event: FocusEvent) {
+  if (event.relatedTarget && !root.value?.contains(event.relatedTarget as Node)) open.value = false;
+}
+function outside(event: Event) {
+  if (!root.value?.contains(event.target as Node)) open.value = false;
+}
+onMounted(() => document.addEventListener('pointerdown', outside));
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', outside);
+  window.clearTimeout(timer);
+});
+async function download(format: 'Excel' | 'Summary' | 'Requirements' | 'Copy' | 'Details' | 'JSON') {
+  close();
   busy.value = true;
+  window.clearTimeout(timer);
   status.value = '';
   try {
     const source =
       data.importMode === 'upload'
         ? Object.values(data.workbookStatus)
             .map((w) => w.filename)
+            .filter(Boolean)
             .join(', ')
         : data.generatedAt;
-    const rows = props.rows().map((r, i) => [...r, i ? source : 'Dataset']);
-    if (format === 'Copy') {
-      await navigator.clipboard.writeText(delimited(rows, '\t'));
+    const scope = {
+      name: props.name,
+      roles: props.roles,
+      filter: props.filter || 'All results',
+      date: new Date().toISOString().slice(0, 10),
+      source,
+    };
+    if (format === 'Copy' || format === 'Details' || format === 'JSON') {
+      const text =
+        format === 'JSON'
+          ? props.json!()
+          : delimited(format === 'Details' ? await props.details() : (props.visible ?? props.rows)(), '\t');
+      await navigator.clipboard.writeText(text);
       status.value = 'Copied';
-      setTimeout(() => {
-        status.value = '';
-      }, 2000);
       return;
     }
     let blob: Blob;
     if (format === 'Excel') {
-      const details = props.details?.();
+      const summary = props.rows();
+      const details = await props.details();
       const { utils, write } = await import('xlsx');
       const book = utils.book_new();
-      utils.book_append_sheet(book, utils.aoa_to_sheet(rows), props.name);
-      if (details) utils.book_append_sheet(book, utils.aoa_to_sheet(details), 'Requirements');
+      utils.book_append_sheet(book, utils.aoa_to_sheet(summary), scope.name);
+      utils.book_append_sheet(book, utils.aoa_to_sheet(details), 'Requirements');
+      utils.book_append_sheet(
+        book,
+        utils.aoa_to_sheet([
+          ['Report', scope.name],
+          ['Export date (UTC)', scope.date],
+          ['Dataset', source],
+          ['Filter', scope.filter],
+          ...scope.roles.map((role, i) => ['Role ' + (i + 1), role]),
+        ]),
+        'Scope',
+      );
       blob = new Blob([write(book, { type: 'array', bookType: 'xlsx', compression: true })]);
     } else {
-      blob = new Blob(['\uFEFF', delimited(rows, ',')], { type: 'text/csv;charset=utf-8' });
+      const rows = format === 'Summary' ? props.rows() : await props.details();
+      blob = new Blob(['\uFEFF', delimited(csvRows(rows, scope), ',')], { type: 'text/csv;charset=utf-8' });
     }
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = props.name + (format === 'Excel' ? '.xlsx' : '.csv');
+    link.download = reportFilename(scope, format);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   } catch {
     status.value = 'Export failed. Try fewer rows or another format.';
   } finally {
     busy.value = false;
+    timer = window.setTimeout(() => {
+      status.value = '';
+    }, 3500);
   }
 }
 </script>
+<style scoped>
+.report-tools {
+  position: relative;
+  margin-left: auto;
+}
+.export-options,
+.feedback {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  background: white;
+  border: 1px solid #d9deea;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px #1b20351a;
+  padding: 5px;
+  font-size: 13px;
+  width: min(274px, calc(100vw - 32px));
+}
+.feedback {
+  padding: 10px;
+  width: max-content;
+  max-width: 240px;
+}
+.export-options {
+  max-height: 65dvh;
+  overflow: auto;
+}
+.scope {
+  padding: 7px 10px 9px;
+  border-bottom: 1px solid #e6e8f0;
+  overflow-wrap: anywhere;
+}
+.scope small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.export-options button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 6px;
+  text-align: left;
+}
+.export-options button:hover,
+.export-options button:focus-visible {
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+.export-options svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+</style>

@@ -31,7 +31,7 @@
         <tbody>
           <tr v-for="r in directory.slice(0, shown)" :key="r.key" @click="inspect(r.key)">
             <td>
-              <button class="link text-left">{{ r.role }}</button>
+              <button class="link text-left">{{ r.role }}</button><small class="mobile-context">{{ r.sector }} · {{ r.track }}</small>
             </td>
             <td>
               <span class="sector-tag" :data-color="datasetStore.sectors.indexOf(r.sector) % 5">{{ r.sector }}</span>
@@ -41,7 +41,7 @@
         </tbody>
       </table>
       <button v-if="directory.length > shown" class="link p-3" @click="shown += 100">Show more roles</button>
-      <p v-if="!directory.length" class="p-3">No roles match the current filters.</p>
+      <p v-if="!directory.length" class="p-3">No roles match the current filters. <button class="link" @click="explorerStore.roleSearchQuery='';explorerStore.sectorFilter='';explorerStore.trackFilter=''">Clear filters</button></p>
     </div>
   </section>
   <div v-else-if="!results" class="empty-results"><h2>Load a dataset to browse roles</h2></div>
@@ -57,7 +57,8 @@
         <h2>{{ activeRole.role }}</h2>
         <p>{{ activeRole.sector }} · {{ activeRole.track }} · {{ activeRole.tscs.length }} requirements</p>
       </div>
-      <ReportActions name="Role" :enabled="!!(filteredSkills.length || unmapped.length)" :rows="roleRows" />
+      <ReportActions name="Role" :count="filteredSkills.length + unmapped.length"
+        :roles="[formatRoleLabel(activeRole)]" :filter="skillQuery.trim()" :rows="roleRows" :details="roleDetails" />
     </div>
     <section class="page-panel role-profile">
       <div v-if="analyzedRoleOptions.length > 1" class="p-2 border-b">
@@ -96,7 +97,7 @@
             </h3>
           </div>
 
-          <div class="min-w-36 max-w-xs flex-1">
+          <DensityControl class="hidden lg:block" /><div class="min-w-36 max-w-xs flex-1">
             <UiInput v-model="skillQuery" aria-label="Filter role skills" placeholder="Skill, code or content" />
           </div>
         </div>
@@ -116,7 +117,7 @@
         :contained="false"
         table-class="dense-table role-skills-table"
         :items="filteredSkills"
-        :item-height="54"
+        :item-height="explorerStore.matrix.compact ? 46 : 64"
         :column-count="4"
         item-key="skillKey"
       >
@@ -139,6 +140,8 @@
         <template #row="{ item: skill, rowStyle }">
           <tr
             :style="rowStyle"
+            :data-reader-key="skill.skillKey"
+            @keydown.self="moveRow($event, skill.skillKey, openActiveSkill)"
             :class="{ active: isActiveSkill(skill.skillKey, activeRoleKey) }"
             tabindex="0"
             @keydown.enter.self="openDetail(skill.skillKey, skill.title, activeRoleKey)"
@@ -146,8 +149,8 @@
           >
             <td>
               <div class="font-medium text-[var(--text-primary)]">{{ skill.title }}</div>
-              <small class="sm:hidden">{{ skillTypeLabel(skill) }}</small>
-              <div v-if="skill.subtitle" class="mt-1 text-xs text-[var(--text-muted)]">{{ skill.subtitle }}</div>
+              <small class="mobile-context" v-if="skill.isEmerging || skill.isCasl">{{ [skill.isEmerging ? 'Emerging' : '',skill.isCasl ? 'CASL' : ''].filter(Boolean).join(' · ') }}</small>
+              <div v-if="skill.subtitle" class="text-xs text-[var(--text-muted)]">{{ matchHint(skill,skillQuery) || skill.subtitle }}</div>
             </td>
             <td>
               <span class="inline-flex items-center gap-1.5">
@@ -172,7 +175,7 @@
               <div class="flex flex-wrap gap-2">
                 <span v-if="skill.isEmerging" class="badge badge-warning">Emerging</span>
                 <span v-if="skill.isCasl" class="badge badge-success">CASL</span>
-                <span v-if="!skill.isEmerging && !skill.isCasl" class="text-xs text-[var(--text-muted)]">None</span>
+
               </div>
             </td>
           </tr>
@@ -183,17 +186,19 @@
         v-if="!filteredSkills.length && !incomplete(activeRole)"
         class="border-t border-[var(--border-default)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]"
       >
-        No skills match this filter.
+        No skills match this filter. <button class="link" @click="skillQuery=''">Clear search</button>
       </div>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useReaderRows } from '../../composables/useReaderRows';
+import DensityControl from '../ui/DensityControl.vue';
 import LevelMark from '../ui/LevelMark.vue';
 import ReportActions from '../ui/ReportActions.vue';
-import { requirements } from '../../lib/skills-framework/report';
-import { matchesSkill, incomplete } from '../../lib/skills-framework/workbench';
+import { roleRequirements, skillCodes } from '../../lib/skills-framework/report';
+import { matchHint, matchesSkill, incomplete } from '../../lib/skills-framework/workbench';
 import { computed, ref, watch } from 'vue';
 import { Info } from 'lucide-vue-next';
 
@@ -247,11 +252,19 @@ const filteredSkills = computed(() => {
 watch(
   () => explorerStore.activeRoleKey,
   () => {
-    if (explorerStore.detail.kind === 'role-skill') explorerStore.closeDetail();
+    if (explorerStore.detail.kind === 'role-skill' && explorerStore.detail.roleKey !== activeRoleKey.value) explorerStore.closeDetail();
     skillQuery.value = '';
   },
 );
 
+const moveRow = useReaderRows(() => filteredSkills.value.map(skill => skill.skillKey));
+function openActiveSkill(key: string, title: string) {
+  openDetail(key, title, activeRoleKey.value);
+}
+watch(filteredSkills, skills => {
+  const detail = explorerStore.detail;
+  if (detail.kind === 'role-skill' && !skills.some(s => s.skillKey === detail.skillKey)) explorerStore.closeDetail();
+});
 function openDetail(skillKey: string, skillTitle: string, roleKey: string) {
   explorerStore.openRoleSkillDetail(skillKey, skillTitle, roleKey);
 }
@@ -297,10 +310,16 @@ const unmapped = computed(
     ) ?? [],
 );
 function roleRows() {
-  return requirements(filteredSkills.value, unmapped.value).map((row, i) => [
-    i ? formatRoleLabel(activeRole.value!) : 'Role',
-    ...row,
-  ]);
+  const role = formatRoleLabel(activeRole.value!);
+  return [
+    ['Role', 'Skill', 'Codes', 'Type', 'Levels', 'Flags'],
+    ...filteredSkills.value.map(s => [role, s.title, skillCodes(s), skillTypeLabel(s), s.proficiencyLevels.join(', '),
+      [s.isEmerging && 'Emerging', s.isCasl && 'CASL'].filter(Boolean).join(', ')]),
+    ...unmapped.value.map(t => [role, t.title, t.code, t.type, t.proficiency, 'Unmapped requirement']),
+  ];
+}
+function roleDetails() {
+  return roleRequirements([{label: formatRoleLabel(activeRole.value!), skills: filteredSkills.value, unmapped: unmapped.value}]);
 }
 </script>
 

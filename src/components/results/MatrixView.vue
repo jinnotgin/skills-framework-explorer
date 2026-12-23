@@ -11,15 +11,18 @@
       </div>
       <ReportActions
         name="Matrix"
-        :enabled="!!rows.length"
+        :count="rows.length"
+        :roles="roles.map(r => r.label)"
+        :filter="[scope, store.matrixSearchQuery.trim()].filter(Boolean).join(' · ')"
+        :visible="() => exportRows(true)"
         :rows="exportRows"
-        :details="() => requirements(rows.map((r) => r.skill))"
+        :details="matrixDetails"
       />
     </div>
     <div class="page-panel flex min-h-0 flex-1 flex-col">
       <div class="flex flex-wrap items-center gap-3 border-b p-3">
         <input
-          v-model="store.skillSearchQuery"
+          v-model="store.matrixSearchQuery"
           class="field max-w-xs"
           type="search"
           placeholder="Skill, code or content"
@@ -31,7 +34,7 @@
           <option>Partial coverage</option>
         </select>
 
-        <label class="flex items-center gap-2 text-xs"
+        <label class="hidden lg:flex items-center gap-2 text-xs"
           >Column width <input type="range" min="120" max="360" v-model.number="width"
         /></label>
         <label class="text-xs"><input type="checkbox" v-model="compact" /> Compact</label>
@@ -39,7 +42,7 @@
       <p v-if="roles.some((r) => !r.available)" role="status" class="bg-amber-50 p-3">
         Roles with incomplete mappings or missing data are marked N/A and excluded from coverage.
       </p>
-      <p v-if="!rows.length" class="p-4">No comparable variants for these roles and filters.</p>
+      <p v-if="!rows.length" class="p-4">No comparable variants for these roles and filters. <button v-if="store.matrixSearchQuery || scope !== 'All variants'" class="link" @click="store.matrixSearchQuery='';scope='All variants'">Clear filters</button></p>
       <div class="matrix-scroll overflow-auto">
         <table class="dense-table matrix" :class="{ compact }">
           <thead>
@@ -56,14 +59,16 @@
           <tbody>
             <tr v-for="row in pageRows" :key="row.skill.skillKey">
               <td>
-                <button class="link text-left" @click="store.openSkillCentricDetail(row.skill.skillKey, row.skill.title)">
+                <button class="link text-left" :data-reader-key="row.skill.skillKey" data-reader-role="title" @click="store.openSkillCentricDetail(row.skill.skillKey, row.skill.title)">
                   {{ row.skill.title }}</button
-                ><small>{{ row.skill.subtitle }}</small>
+                ><small>{{ matchHint(row.skill,store.matrixSearchQuery) || row.skill.subtitle }}</small>
               </td>
               <td v-for="r in visibleRoles" :key="r.key">
                 <button
                   v-if="r.available && row.levels.has(r.key)"
                   class="matrix-levels"
+                  :data-reader-key="row.skill.skillKey"
+                  :data-reader-role="r.key"
                   @click="store.openRoleSkillDetail(row.skill.skillKey, row.skill.title, r.key)"
                 >
                   <LevelMark v-for="level in row.levels.get(r.key)" :key="level" :level="level" />
@@ -89,12 +94,13 @@
   </section>
 </template>
 <script setup lang="ts">
+import { useReaderRows } from '../../composables/useReaderRows';
 import { computed, ref, watch, toRefs } from 'vue';
 import { useExplorerStore } from '../../stores/explorer';
 import { useUiStore } from '../../stores/ui';
 import { formatRoleLabel } from '../../lib/skills-framework/utils';
-import { incomplete, matchesSkill } from '../../lib/skills-framework/workbench';
-import { requirements } from '../../lib/skills-framework/report';
+import { matchHint, incomplete, matchesSkill } from '../../lib/skills-framework/workbench';
+import { roleRequirements, skillCodes } from '../../lib/skills-framework/report';
 import LevelMark from '../ui/LevelMark.vue';
 import ReportActions from '../ui/ReportActions.vue';
 const store = useExplorerStore(),
@@ -119,7 +125,7 @@ const roles = computed(
 const visibleRoles = computed(() => roles.value.slice(start.value, start.value + 20));
 const rows = computed(() => {
   const available = new Set(roles.value.filter((r) => r.available).map((r) => r.key));
-  const query = store.skillSearchQuery.trim().toLowerCase();
+  const query = store.matrixSearchQuery.trim().toLowerCase();
   const list = (results.value?.uniqueSkillKeys ?? [])
     .map((key) => results.value!.uniqueSkills[key])
     .filter((s) => matchesSkill(s, query))
@@ -142,14 +148,36 @@ watch(rows, () => {
 watch(roles, () => {
   start.value = 0;
 });
-function exportRows() {
+useReaderRows(() => {
+  const role = store.detail.roleKey;
+  return rows.value.filter(row => !role || row.levels.has(role)).map(row => row.skill.skillKey);
+});
+watch(() => [store.detail, rows.value] as const, ([detail, list]) => {
+  if (!detail.open) return;
+  const index = list.findIndex(row => row.skill.skillKey === detail.skillKey);
+  if (index < 0) return store.closeDetail();
+  page.value = Math.floor(index / 50);
+  if (detail.roleKey) {
+    const column = roles.value.findIndex(role => role.key === detail.roleKey);
+    if (column >= 0) start.value = Math.floor(column / 20) * 20;
+  }
+}, { immediate: true });
+function exportRows(visible = false) {
+  const columns = visible ? visibleRoles.value : roles.value;
   return [
-    ['Skill', 'Variant', ...roles.value.map((r) => r.label)],
-    ...rows.value.map((row) => [
+    ['Skill', 'Codes', ...columns.map((r) => r.label)],
+    ...(visible ? pageRows.value : rows.value).map((row) => [
       row.skill.title,
-      row.skill.subtitle,
-      ...roles.value.map((r) => (r.available ? (row.levels.get(r.key)?.join(', ') ?? '') : 'N/A')),
+      skillCodes(row.skill),
+      ...columns.map((r) => (r.available ? (row.levels.get(r.key)?.join(', ') ?? '') : 'N/A')),
     ]),
   ];
+}
+function matrixDetails() {
+  const keys = new Set(rows.value.map(row => row.skill.skillKey));
+  return roleRequirements(roles.value.filter(r => r.available).map(role => ({
+    label: role.label,
+    skills: results.value!.roles[role.key].uniqueSkills.filter(skill => keys.has(skill.skillKey)),
+  })));
 }
 </script>

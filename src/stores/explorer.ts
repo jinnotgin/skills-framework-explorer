@@ -16,6 +16,7 @@ interface ExplorerState {
   trackFilter: string;
   sectorFilter: string;
   skillSearchQuery: string;
+  matrixSearchQuery: string;
   compareFilter: CompareFilter;
   compareShowDescriptions: boolean;
   compareSelection: {
@@ -51,6 +52,7 @@ export const useExplorerStore = defineStore('explorer', {
     trackFilter: '',
     sectorFilter: '',
     skillSearchQuery: '',
+    matrixSearchQuery: '',
     compareFilter: 'all',
     compareShowDescriptions: false,
     compareSelection: {
@@ -69,6 +71,7 @@ export const useExplorerStore = defineStore('explorer', {
     resetForDatasetChange() {
       this.roleSearchQuery = '';
       this.skillSearchQuery = '';
+      this.matrixSearchQuery = '';
       this.sectorFilter = '';
       this.trackFilter = '';
       this.compareFilter = 'all';

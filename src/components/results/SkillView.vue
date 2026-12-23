@@ -9,18 +9,8 @@
           {{ filteredSkills.length.toLocaleString() }} {{ filteredSkills.length === 1 ? 'variant' : 'variants' }} · {{ scope }}
         </p>
       </div>
-      <div class="flex items-center gap-2">
-        <ReportActions name="Skills" :enabled="!!filteredSkills.length" :rows="() => requirements(filteredSkills)" />
-        <UiCopyButton
-          v-if="!uiStore.isMobile"
-          size="sm"
-          variant="secondary"
-          :disabled="!filteredSkills.length"
-          :text="copyPayload"
-          tooltip="Copy JSON"
-          success-tooltip="Copied JSON"
-        />
-      </div>
+      <ReportActions name="Skills" :count="filteredSkills.length" :roles="reportRoles"
+        :filter="debouncedSkillQuery.trim()" :rows="skillRows" :details="skillDetails" :json="copyPayload" />
     </div>
     <div class="index-tools">
       <label class="find"
@@ -104,10 +94,10 @@
         >
           <td>
             <div class="ellipsis title-cell" :title="skill.title">{{ skill.title }}</div>
-            <small v-if="!wide || !single" class="ellipsis" :title="skill.subtitle">{{ skill.subtitle }}</small>
+            <small v-if="!wide || !single" class="ellipsis" :title="skill.subtitle">{{ matchHint(skill,debouncedSkillQuery) || skill.subtitle }}</small>
           </td>
           <td v-if="wide">
-            <div v-if="single" class="ellipsis" :title="skill.subtitle">{{ skill.subtitle }}</div>
+            <div v-if="single" class="ellipsis" :title="skill.subtitle">{{ matchHint(skill,debouncedSkillQuery) || skill.subtitle }}</div>
             <div v-else class="role-cell">
               <span class="ellipsis" :title="skill.roles[0]?.name">{{ skill.roles[0]?.name }}</span>
               <small v-if="skill.roles.length > 1">+{{ skill.roles.length - 1 }} more</small>
@@ -138,14 +128,16 @@
         </tr>
       </template>
     </UiVirtualTable>
-    <p v-else class="empty-results">No skills match “{{ debouncedSkillQuery }}”.</p>
+    <p v-else class="empty-results">No skills match “{{ debouncedSkillQuery }}”. <button class="link" @click="skillInput=''">Clear search</button></p>
   </section>
 </template>
 
 <script setup lang="ts">
 import ReportActions from '../ui/ReportActions.vue';
-import { delimited, requirements } from '../../lib/skills-framework/report';
-import { matchesSkill } from '../../lib/skills-framework/workbench';
+import { buildAnalysis } from '../../lib/skills-framework/analysis';
+import { preloadedDatasetRepository } from '../../lib/skills-framework/preloadedRepository';
+import { delimited, requirements, roleRequirements, skillCodes } from '../../lib/skills-framework/report';
+import { matchHint, matchesSkill } from '../../lib/skills-framework/workbench';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
 import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, Maximize2, Search } from 'lucide-vue-next';
@@ -181,7 +173,10 @@ const loadingState = computed(
 const allSkills = computed(() => results.value?.uniqueSkillKeys.map((skillKey) => results.value!.uniqueSkills[skillKey]) ?? []);
 
 const table = ref<InstanceType<typeof UiVirtualTable>>();
-const density = ref('compact');
+const density = computed({
+ get: () => explorerStore.matrix.compact ? 'compact' : 'comfortable',
+ set: value => { explorerStore.matrix.compact = value === 'compact'; }
+});
 const height = computed(() => (density.value === 'compact' ? 46 : 64));
 const single = computed(() => explorerStore.selectedRoleKeys.length === 1);
 const scope = computed(() => {
@@ -283,6 +278,31 @@ watch(height, (next, prev) => {
   }
 });
 
+const reportRoles = computed(() => results.value?.roleKeys.map(key =>
+  formatRoleLabel(results.value!.roles[key] ?? datasetStore.roleByKey[key])) ?? []);
+function skillRows() {
+  return [
+    ['Skill', 'Codes', 'Roles', 'Levels'],
+    ...filteredSkills.value.map(skill => [
+      skill.title, skillCodes(skill),
+      skill.roles.length > 100 ? skill.roles.length + ' roles (see full requirements)' :
+        skill.roles.map(role => formatRoleLabel({role: role.name, track: role.track, sector: role.sector})).join(' / '),
+      skill.proficiencyLevels.join(', '),
+    ]),
+  ];
+}
+async function skillDetails() {
+  // The global index aggregates codes and levels. Read original role assignments for exact attribution.
+  const skills = filteredSkills.value;
+  const keys = new Set(skills.map(skill => skill.skillKey));
+  const roleKeys = [...new Set(skills.flatMap(skill => skill.roles.map(role => role.key)))];
+  const roles = !showAllSkills.value ? roleKeys.map(key => results.value!.roles[key])
+    : datasetStore.dataset ? Object.values(buildAnalysis(datasetStore.dataset, roleKeys)!.roles)
+    : await preloadedDatasetRepository.getRoleAnalyses(roleKeys);
+  return roleRequirements(roles.map(role => ({
+    label: formatRoleLabel(role), skills: role.uniqueSkills.filter(skill => keys.has(skill.skillKey)),
+  })));
+}
 const copyPayload = () => {
   if (!results.value || !filteredSkills.value.length) {
     return '';
@@ -291,7 +311,7 @@ const copyPayload = () => {
   return JSON.stringify(
     {
       copiedAt: new Date().toISOString(),
-      query: explorerStore.skillSearchQuery,
+      query: debouncedSkillQuery.value,
       analysedRoleKeys: results.value.roleKeys,
       skillCount: filteredSkills.value.length,
       skills: filteredSkills.value,

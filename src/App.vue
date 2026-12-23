@@ -75,9 +75,8 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, watch } from 'vue';
+import { onBeforeUnmount, onMounted } from 'vue';
 import { RouterView } from 'vue-router';
-import { useRoute } from 'vue-router';
 
 import AppBottomNav from './components/layout/AppBottomNav.vue';
 import DataModal from './components/layout/DataModal.vue';
@@ -95,7 +94,6 @@ import { APP_AUTHOR_NAME, APP_AUTHOR_URL, APP_COPYRIGHT_START_YEAR, APP_VERSION 
 const datasetStore = useDatasetStore();
 const explorerStore = useExplorerStore();
 const uiStore = useUiStore();
-const route = useRoute();
 const currentYear = new Date().getFullYear();
 const copyrightYearLabel =
   currentYear === APP_COPYRIGHT_START_YEAR ? `${APP_COPYRIGHT_START_YEAR}` : `${APP_COPYRIGHT_START_YEAR} - ${currentYear}`;
@@ -103,15 +101,6 @@ const copyrightYearLabel =
 useResponsiveLayout();
 useDatasetLoader();
 useUrlSync();
-
-watch(
-  () => route.name,
-  (nextRoute, previousRoute) => {
-    if (previousRoute && nextRoute !== previousRoute && explorerStore.detail.open) {
-      explorerStore.closeDetail();
-    }
-  },
-);
 
 let dragCounter = 0;
 

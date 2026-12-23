@@ -21,13 +21,37 @@ export function matchesComparison(row: CompareSkillRow, filter: CompareFilter) {
   return true;
 }
 
-export function matchesSkill(skill: { title: string; subtitle: string; description: string; tscs: SkillTsc[] }, query: string) {
-  const includes = (text: string) => text.toLowerCase().includes(query);
-  return (
-    !query ||
-    [skill.title, skill.subtitle, skill.description].some(includes) ||
-    skill.tscs.some((t) =>
-      [t.code, t.title, t.sector, t.proficiencyDescription, ...t.knowledgeItems, ...t.abilityItems].some(includes),
-    )
-  );
+type SearchableSkill = { title: string; subtitle: string; description: string; tscs: SkillTsc[] };
+
+export function matchField(skill: SearchableSkill, query: string) {
+  const q = query.trim().toLowerCase();
+  const includes = (text: string) => text.toLowerCase().includes(q);
+  if (!q || includes(skill.title)) return 'title';
+  if (includes(skill.subtitle)) return 'reference';
+  if (includes(skill.description)) return 'description';
+  for (const t of skill.tscs) {
+    if ([t.code, t.title, t.sector].some(includes)) return 'competency';
+    if (includes(t.proficiencyDescription)) return 'level description';
+    if (t.knowledgeItems.some(includes)) return 'knowledge';
+    if (t.abilityItems.some(includes)) return 'abilities';
+  }
+  return '';
+}
+
+export function matchesSkill(skill: SearchableSkill, query: string) {
+  return !!matchField(skill, query);
+}
+
+export function matchHint(skill: SearchableSkill, query: string) {
+  const field = matchField(skill, query);
+  return field && field !== 'title' ? 'Matched ' + field : '';
+}
+
+export function differenceLabel(row: CompareSkillRow) {
+  if (!row.skill1) return 'Only in role 2';
+  if (!row.skill2) return 'Only in role 1';
+  if (matchesComparison(row, 'equal')) return 'Same';
+  if (matchesComparison(row, 'higher')) return 'Role 1 higher';
+  if (matchesComparison(row, 'lower')) return 'Role 2 higher';
+  return 'Mixed levels';
 }

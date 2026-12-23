@@ -174,6 +174,7 @@ type Workspace = {
   track: string;
   query: string;
   skill: string;
+  matrixSearch?: string;
   path: string;
   active: string | null;
   pair: typeof store.compareSelection;
@@ -218,6 +219,7 @@ function save() {
       track: track.value,
       query: store.roleSearchQuery,
       skill: store.skillSearchQuery,
+      matrixSearch: store.matrixSearchQuery,
       path: route.path,
       active: store.activeRoleKey,
       pair: { ...store.compareSelection },
@@ -243,6 +245,7 @@ async function restore(w: Workspace) {
   store.setCompareShowDescriptions(w.descriptions);
   store.setRoleSearchQuery(w.query);
   store.setSkillSearchQuery(w.skill);
+  store.matrixSearchQuery = w.matrixSearch ?? (w.path === '/matrix' ? w.skill : '');
   store.setSectorFilter(w.sector);
   track.value = w.track;
   selectedOnly.value = false;

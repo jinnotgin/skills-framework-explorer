@@ -17,7 +17,7 @@
     <p>Compare becomes available once the analysis includes two or more roles.</p>
   </div>
 
-  <div v-else class="space-y-2">
+  <div v-else class="space-y-2 compare-page" :class="{comfortable: !explorerStore.matrix.compact}">
     <div class="view-title">
       <div>
         <h2>Compare roles</h2>
@@ -28,7 +28,9 @@
       <ReportActions
         v-if="!unavailable"
         name="Comparison"
-        :enabled="!!filteredRows.length"
+        :count="filteredRows.length"
+        :roles="[role1Label, role2Label]"
+        :filter="[filters.find(f => f.value === explorerStore.compareFilter)?.label, query.trim(), explorerStore.compareShowDescriptions && 'Descriptions'].filter(Boolean).join(' · ')"
         :rows="comparisonRows"
         :details="comparisonDetails"
       />
@@ -63,14 +65,18 @@
         </template>
       </div>
       <div v-if="!unavailable" class="comparison-tools">
-        <label class="filter-choice">
+        <div class="quick-filters" role="group" aria-label="Common comparisons">
+          <button v-for="f in quickFilters" :key="f.value" :aria-pressed="explorerStore.compareFilter === f.value" @click="explorerStore.setCompareFilter(f.value)">{{ f.label }} <b>{{ countFor(f.value) }}</b></button>
+        </div>
+        <label class="filter-choice" :class="{refined: !quickFilters.some(f=>f.value === explorerStore.compareFilter)}">
+          <span>{{ quickFilters.some(f=>f.value === explorerStore.compareFilter) ? 'More' : filters.find(f=>f.value === explorerStore.compareFilter)?.label }}</span>
           <ListFilter :size="15" />
           <select
             aria-label="Filter comparison"
             :value="explorerStore.compareFilter"
             @change="explorerStore.setCompareFilter(($event.target as HTMLSelectElement).value as CompareFilter)"
           >
-            <option v-for="filter in filters" :key="filter.value" :value="filter.value">{{ filter.label }}</option>
+            <option v-for="filter in filters" :key="filter.value" :value="filter.value">{{ filter.label }} ({{ countFor(filter.value) }})</option>
           </select>
           <ChevronDown :size="14" />
         </label>
@@ -81,7 +87,7 @@
           placeholder="Skill, code or content"
           aria-label="Search comparison"
         />
-        <span aria-live="polite">{{ filteredRows.length }} of {{ compareRows.length }} shown</span>
+        <DensityControl class="hidden xl:block" /><span class="sr-only" aria-live="polite">{{ filteredRows.length }} of {{ compareRows.length }} shown</span>
         <button
           class="icon-btn details-toggle"
           :aria-pressed="explorerStore.compareShowDescriptions"
@@ -104,23 +110,26 @@
             <th>Skill</th>
             <th>{{ uiStore.isMobile && role1 ? results.roles[role1].role : role1Label }}</th>
             <th>{{ uiStore.isMobile && role2 ? results.roles[role2].role : role2Label }}</th>
+            <th class="gap-col">Difference</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="!filteredRows.length">
-            <td colspan="3">No variants match this comparison.</td>
+            <td colspan="4">No variants match this comparison. <button class="link" @click="query=''; explorerStore.setCompareFilter('all')">Clear filters</button></td>
           </tr>
           <tr
             v-for="row in filteredRows"
             :key="row.skillKey"
-            :class="{ active: isActiveRow(row.skillKey) }"
+            :data-reader-key="row.skillKey"
+            @keydown.self="moveRow($event, row.skillKey, openCompareDetail)"
+            :class="{ active: isActiveRow(row.skillKey), equal: matchesComparison(row, 'equal') }"
             tabindex="0"
             @keydown.enter.self="openCompareDetail(row.skillKey, row.title)"
             @click="openCompareDetail(row.skillKey, row.title)"
           >
             <td>
-              <div class="font-medium text-[var(--text-primary)]">{{ row.title }}</div>
-              <div v-if="row.subtitle" class="mt-1 text-xs text-[var(--text-muted)]">{{ row.subtitle }}</div>
+              <div class="font-medium text-[var(--text-primary)]">{{ row.title }}</div><small class="mobile-gap">{{ differenceLabel(row) }}</small>
+              <div v-if="row.subtitle" class="row-ref">{{ searchHint(row) || row.subtitle }}</div>
             </td>
             <td>
               <div v-if="row.skill1" class="space-y-2">
@@ -150,6 +159,7 @@
               </div>
               <span v-else class="text-sm text-[var(--text-muted)]">No assignment</span>
             </td>
+            <td class="gap-col"><span class="gap-label">{{ differenceLabel(row) }}</span></td>
           </tr>
         </tbody>
       </table>
@@ -158,10 +168,12 @@
 </template>
 
 <script setup lang="ts">
+import { useReaderRows } from '../../composables/useReaderRows';
 import ReportActions from '../ui/ReportActions.vue';
-import { requirements } from '../../lib/skills-framework/report';
-import { incomplete, matchesComparison, matchesSkill } from '../../lib/skills-framework/workbench';
+import { roleRequirements, skillCodes } from '../../lib/skills-framework/report';
+import { differenceLabel, matchHint, incomplete, matchesComparison, matchesSkill } from '../../lib/skills-framework/workbench';
 import { computed, ref, watch } from 'vue';
+import DensityControl from '../ui/DensityControl.vue';
 import LevelMark from '../ui/LevelMark.vue';
 import type { CompareFilter } from '../../lib/skills-framework/types';
 import { ChevronDown, FileText, ArrowLeftRight, ListFilter } from 'lucide-vue-next';
@@ -213,7 +225,8 @@ function chooseRole(index: number, key: string) {
 watch(
   () => explorerStore.compareSelection,
   () => {
-    if (explorerStore.detail.kind === 'compare-skill') explorerStore.closeDetail();
+    const detail = explorerStore.detail;
+    if (detail.kind === 'compare-skill' && (detail.role1Key !== role1.value || detail.role2Key !== role2.value)) explorerStore.closeDetail();
   },
 );
 const role1Label = computed(() => (role1.value && results.value ? formatRoleLabel(results.value.roles[role1.value]) : 'Role 1'));
@@ -230,36 +243,41 @@ const unavailable = computed(() =>
     .join(', '),
 );
 const query = ref('');
-const filteredRows = computed(() => {
-  const q = query.value.trim().toLowerCase();
-  return compareRows.value.filter(
-    (row) =>
-      matchesComparison(row, explorerStore.compareFilter) &&
-      (!q || (row.skill1 && matchesSkill(row.skill1, q)) || (row.skill2 && matchesSkill(row.skill2, q))),
-  );
-});
+const searchedRows = computed(() => compareRows.value.filter(row => !query.value.trim() ||
+  (row.skill1 && matchesSkill(row.skill1,query.value)) || (row.skill2 && matchesSkill(row.skill2,query.value))));
+const filteredRows = computed(() => searchedRows.value.filter(row => matchesComparison(row, explorerStore.compareFilter)));
+const quickFilters = [
+  {value:'all',label:'All'}, {value:'diff',label:'Differences'}, {value:'equal',label:'Same'}
+] as const;
+function countFor(filter: CompareFilter) {
+  return searchedRows.value.filter(row=>matchesComparison(row,filter)).length;
+}
+function searchHint(row: (typeof compareRows.value)[number]) {
+  return (row.skill1 && matchHint(row.skill1,query.value)) || (row.skill2 && matchHint(row.skill2,query.value));
+}
 watch(filteredRows, (rows) => {
   if (explorerStore.detail.kind === 'compare-skill' && !rows.some((r) => r.skillKey === explorerStore.detail.skillKey))
     explorerStore.closeDetail();
 });
 function comparisonRows() {
+  function levels(skill: (typeof compareRows.value)[number]['skill1']) {
+    if (!skill) return 'No assignment';
+    return skill.proficiencyLevels.map(level =>
+      explorerStore.compareShowDescriptions ? [level, levelDescription(skill, level)].filter(Boolean).join(' — ') : level
+    ).join(', ');
+  }
   return [
-    ['Skill', 'Variant', role1Label.value, role2Label.value],
+    ['Skill', 'Role 1 codes', 'Role 2 codes', role1Label.value, role2Label.value, 'Difference'],
     ...filteredRows.value.map((r) => [
-      r.title,
-      r.subtitle,
-      r.skill1?.proficiencyLevels.join(', ') ?? '',
-      r.skill2?.proficiencyLevels.join(', ') ?? '',
+      r.title, skillCodes(r.skill1), skillCodes(r.skill2), levels(r.skill1), levels(r.skill2), differenceLabel(r),
     ]),
   ];
 }
 function comparisonDetails() {
-  const first = requirements(filteredRows.value.flatMap((r) => r.skill1 ?? []));
-  const second = requirements(filteredRows.value.flatMap((r) => r.skill2 ?? []));
-  return [
-    ...first.map((row, i) => [i ? role1Label.value : 'Role', ...row]),
-    ...second.slice(1).map((row) => [role2Label.value, ...row]),
-  ];
+  return roleRequirements([
+    {label: role1Label.value, skills: filteredRows.value.flatMap((r) => r.skill1 ?? [])},
+    {label: role2Label.value, skills: filteredRows.value.flatMap((r) => r.skill2 ?? [])},
+  ]);
 }
 
 function levelDescription(skill: NonNullable<(typeof compareRows.value)[number]['skill1']>, level: string) {
@@ -270,6 +288,7 @@ function isActiveRow(skillKey: string) {
   return explorerStore.detail.kind === 'compare-skill' && explorerStore.detail.skillKey === skillKey;
 }
 
+const moveRow = useReaderRows(() => filteredRows.value.map(row => row.skillKey));
 function openCompareDetail(skillKey: string, skillTitle: string) {
   if (!role1.value || !role2.value) {
     return;
@@ -354,30 +373,26 @@ function openCompareDetail(skillKey: string, skillTitle: string) {
   flex: 1 1 150px;
   max-width: 340px;
 }
-.filter-choice {
-  display: flex;
-  align-items: center;
-  position: relative;
-  color: var(--primary-strong);
-}
-.filter-choice svg {
-  position: absolute;
-  left: 9px;
-  pointer-events: none;
-}
-.filter-choice svg:last-child {
-  right: 8px;
-  left: auto;
-}
-.filter-choice select {
-  appearance: none;
-  field-sizing: content;
-  padding: 0 28px 0 31px;
-  background: var(--primary-soft);
-  border-radius: 7px;
-  min-height: 32px;
-  font-weight: 570;
-  cursor: pointer;
+.quick-filters {display:flex; background:#f1f2f7;padding:3px;border-radius:8px; gap:2px;}
+.quick-filters button,.filter-choice {padding:5px 9px; border-radius:6px;font-weight:550;white-space:nowrap;}
+.quick-filters b {margin-left:3px;font-variant-numeric:tabular-nums}
+.quick-filters button[aria-pressed=true] {background:white;color:var(--primary-strong);box-shadow:0 1px 3px #23234425}
+.filter-choice {display:flex;gap:5px;align-items:center;position:relative;color:var(--text-primary);min-height:32px;}
+.filter-choice.refined {background:var(--primary-soft);color:var(--primary-strong)}
+.filter-choice select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+.filter-choice:focus-within {outline:2px solid var(--primary)}
+.filter-choice svg:first-of-type {order:-1}
+.gap-label,.mobile-gap {font-weight:600;color:var(--primary-strong);font-size:12px;}
+.equal :is(.gap-label,.mobile-gap) {color:var(--text-muted);font-weight:400}
+.mobile-gap {display:none}
+.row-ref {font-size:11px;color:var(--text-muted)}
+.comparison th:first-child {width:36%}
+.gap-col {width:145px}
+@container (max-width:740px) {
+  .gap-col {display:none}
+  .mobile-gap {display:block;font-size:11px}
+  .row-ref {display:none}
+  .comparison th:first-child {width:40%}
 }
 .details-toggle {
   margin-left: auto;
@@ -387,23 +402,14 @@ function openCompareDetail(skillKey: string, skillTitle: string) {
   color: var(--primary-strong);
   border-color: var(--primary);
 }
-@container (max-width: 510px) {
-  .pair {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 7px;
-  }
-  .swap {
-    grid-column: 2;
-    grid-row: 1 / 3;
-  }
-  .swap svg {
-    transform: rotate(90deg);
-  }
-  .details-toggle span {
-    display: none;
-  }
-  .comparison-tools {
-    gap: 6px;
-  }
+@container (max-width: 540px) {
+  .pair {gap:4px;padding:6px}
+  .role-choice {display:flex;gap:4px;padding:4px;min-height:42px;}
+  .role-choice strong {font-size:11px;line-height:1.2;display:block}
+  .role-choice small,.details-toggle span,.role-choice svg,.filter-choice svg:first-of-type {display:none}
+  .role-number {width:18px;height:22px;flex:none}
+  .comparison-tools {padding:6px;gap:5px}
+  .quick-filters button,.filter-choice {padding:5px;font-size:11px;}
+  .compare-search {flex:1 1 72%; max-width:none;}
 }
 </style>

@@ -3,19 +3,23 @@ import { createPinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { describe, expect, it } from 'vitest';
 import { createNormalizedDataset } from '../../src/lib/skills-framework/parser';
+import RoleView from '../../src/components/results/RoleView.vue';
+import CompareView from '../../src/components/results/CompareView.vue';
+import MatrixView from '../../src/components/results/MatrixView.vue';
 import SkillView from '../../src/components/results/SkillView.vue';
 import DetailPanel from '../../src/components/detail/DetailPanel.vue';
 import { useDatasetStore } from '../../src/stores/dataset';
 import { useExplorerStore } from '../../src/stores/explorer';
 
-async function setup(count = 1) {
+async function setup(count = 1, page: 'roles' | 'skills' | 'compare' | 'matrix' = 'skills') {
+  const Results = { roles: RoleView, skills: SkillView, compare: CompareView, matrix: MatrixView }[page];
   const pinia = createPinia();
   const store = useExplorerStore(pinia);
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/skills', name: 'skills', component: SkillView }],
+    routes: [{ path: '/' + page, name: page, component: Results }],
   });
-  await router.push('/skills');
+  await router.push('/' + page);
   const roles = ['Product Manager', 'Designer'].map((role) => ({ Sector: 'Design', Track: 'Business', 'Job Role': role }));
   const names = ['Communication', 'Facilitation', 'Collaboration'];
   const data = createNormalizedDataset({
@@ -36,8 +40,8 @@ async function setup(count = 1) {
   store.setSelection(data.roles.slice(0, count).map((r) => r.key));
   await store.runAnalysis(data);
   const view = mount(
-    { components: { SkillView, DetailPanel }, template: '<SkillView /><DetailPanel />' },
-    { global: { plugins: [pinia, router] } },
+    { components: { Results, DetailPanel }, template: '<Results /><DetailPanel />' },
+    { attachTo: document.body, global: { plugins: [pinia, router] } },
   );
   await flushPromises();
   return { view, store };
@@ -73,6 +77,22 @@ describe('skill index and reader', () => {
     await view.get('.reader').trigger('keydown', { key: 'ArrowDown' });
     expect(view.get('.reader h2').text()).toBe('Communication');
     expect(view.get('.reader').text()).toContain('Required by 2 roles');
+    view.unmount();
+  });
+  it.each(['roles', 'compare', 'matrix'] as const)('retains %s reader context and restores focus', async page => {
+    const { view, store } = await setup(2, page);
+    const selector = page === 'matrix' ? '.matrix-levels' : '[data-reader-key]';
+    await view.get(selector).trigger('click');
+    const before = store.detail;
+    expect(before.open).toBe(true);
+    await view.get('[aria-label="Next skill"]').trigger('click');
+    expect(store.detail.kind).toBe(before.kind);
+    expect(store.detail.roleKey).toBe(before.roleKey);
+    expect(store.detail.skillKey).not.toBe(before.skillKey);
+    const key = store.detail.skillKey;
+    await view.get('[aria-label="Close details"]').trigger('click');
+    await flushPromises();
+    expect(document.activeElement?.getAttribute('data-reader-key')).toBe(key);
     view.unmount();
   });
 });

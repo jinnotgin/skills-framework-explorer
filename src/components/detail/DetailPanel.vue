@@ -64,8 +64,8 @@
         <h2>{{ skill.title }}</h2>
         <div class="metadata">
           <span>{{ skill.subtitle }}</span>
-          <span v-if="roleSkillDetail?.isEmerging" class="badge badge-warning">Emerging</span>
-          <span v-if="roleSkillDetail?.isCasl" class="badge badge-success">CASL</span>
+          <span v-if="flags.emerging" class="badge badge-warning">Emerging</span>
+          <span v-if="flags.casl" class="badge badge-success">CASL</span>
         </div>
         <p v-if="skill.description">{{ skill.description }}</p>
         <dl v-if="compareSkillDetail || roleSkillDetail" class="assignments">
@@ -247,6 +247,11 @@ const current = computed(
     compareSkillDetail.value?.levels.find((l) => l.level === activeLevel.value) ??
     (roleSkillDetail.value ?? skillCentricDetail.value)?.proficiencies[activeLevel.value],
 );
+const flags = computed(() => {
+  const codes = compareSkillDetail.value?.levels.flatMap(level => level.tscs) ??
+    roleSkillDetail.value?.tscs ?? skillCentricDetail.value?.tscs ?? [];
+  return { emerging: codes.some(code => code.isEmerging), casl: codes.some(code => code.isCasl) };
+});
 const groups = computed(() => [
   { label: 'Knowledge', icon: BookOpen, items: current.value?.knowledgeItems ?? [] },
   { label: 'Abilities', icon: ListChecks, items: current.value?.abilityItems ?? [] },
@@ -277,7 +282,12 @@ function move(delta: number, event?: KeyboardEvent) {
   if (position.value < 0) return;
   event?.preventDefault();
   const next = analysisResults.value?.uniqueSkills[uiStore.skillOrder[position.value + delta]];
-  if (next) explorerStore.openSkillCentricDetail(next.skillKey, next.title);
+  if (!next) return;
+  const { kind, roleKey, role1Key, role2Key, focusedRoleKey } = detail.value;
+  if (kind === 'role-skill' && roleKey) explorerStore.openRoleSkillDetail(next.skillKey, next.title, roleKey);
+  else if (kind === 'compare-skill' && role1Key && role2Key) {
+    explorerStore.openCompareSkillDetail(next.skillKey, next.title, role1Key, role2Key);
+  } else explorerStore.openSkillCentricDetail(next.skillKey, next.title, focusedRoleKey);
 }
 
 let restoreFilters = false;
@@ -359,6 +369,8 @@ header {
   margin-left: auto;
 }
 .reader-actions > button {
+  min-width: 34px;
+  min-height: 34px;
   padding: 7px;
   border-radius: 6px;
   color: var(--text-secondary);

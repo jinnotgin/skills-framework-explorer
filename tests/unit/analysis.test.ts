@@ -734,6 +734,8 @@ describe('skills framework analysis', () => {
     const splitVariant = changeManagementVariants.find((skill) => skill.roles.length === 1);
     expect(splitVariant?.roles[0]?.name).toBe('Operations Manager');
     expect(splitVariant?.proficiencies['3']?.tscs[0]?.code).toBe('TSC200');
+    const variants = buildCompareRows(results, 'Consulting|||Advisory|||Transformation Analyst', 'Finance|||Operations|||Operations Manager');
+    expect(variants.find(row => row.skillKey === splitVariant?.skillKey)?.subtitle).toContain('Variant · Finance · TSC200');
   });
 
   it('collapses proficiency-coded TSC families into one skill row', () => {
@@ -752,6 +754,31 @@ describe('skills framework analysis', () => {
       'PTP-RSM-3047-1.1',
       'PTP-RSM-4047-1.1',
     ]);
+  });
+
+  it.each([
+    ['PTP-RSM-4047-1.1-1', false, 1],
+    ['PTP-RSM-4047-1.1-1', true, 2],
+    ['PTP-RSM-4047-1.2-1', false, 2],
+    ['PTP-RSM-4047-1.1-2', false, 2],
+  ] as const)('checks source identity for %s with changed description %s', (code, changed, expected) => {
+    const data: DatasetRawData = JSON.parse(JSON.stringify(familyCollapseFixture).replaceAll('PTP-RSM-4047-1.1', code));
+    if (changed) {
+      for (const row of data.tscKAndA) if (row['TSC_CCS Code'] === code) row['TSC_CCS Description'] = 'Different scope';
+    }
+    const results = buildAnalysis(createNormalizedDataset(data), ['Public Transport|||Rail Systems Maintenance|||Engineer']);
+    expect(results?.totalUniqueSkills).toBe(expected);
+  });
+
+  it('keeps overlapping suffix versions separate when a level has competing requirements', () => {
+    const data = structuredClone(familyCollapseFixture);
+    const code = 'PTP-RSM-4047-1.1-1';
+    data.jobRoleTcsCcs.push({ ...data.jobRoleTcsCcs[3], 'TSC_CCS Code': code });
+    data.tscToUnique.push({ ...data.tscToUnique[3], tsc_code: code });
+    const info = data.tscKAndA.find(row => row['TSC_CCS Code'] === 'PTP-RSM-4047-1.1');
+    data.tscKAndA.push({ ...info, 'TSC_CCS Code': code, 'Proficiency Description': 'Other requirements' });
+    const results = buildAnalysis(createNormalizedDataset(data), ['Public Transport|||Rail Systems Maintenance|||Engineer']);
+    expect(results?.totalUniqueSkills).toBe(2);
   });
 
   it('combines identical families across sectors into one final skill row', () => {

@@ -38,6 +38,12 @@ it('preserves assignment counts and distinct parent links in the shipped archive
   expect(collaboration[0].subtitle).toContain('2 CCS codes');
   expect(collaboration[0].skill1?.proficiencyLevels).toEqual(['Intermediate']);
   expect(collaboration[0].skill2?.proficiencyLevels).toEqual(['Advanced']);
+  const synthesis = designPair.filter((row) => row.title === 'Emerging Technology Synthesis');
+  expect(synthesis).toHaveLength(1);
+  expect(synthesis[0].prof1).toEqual([4]);
+  expect(synthesis[0].prof2).toEqual([3]);
+  expect(synthesis[0].skill1?.tscs.map((t) => t.code)).toEqual(['DSN-SNA-4011-1.1-1']);
+  expect(synthesis[0].skill2?.tscs.map((t) => t.code)).toEqual(['DSN-SNA-3011-1.1']);
   const keys = results.roleKeys.slice(0, 10);
   const cached = buildAnalysisFromRoleAnalyses(keys.map((roleKey) => ({ roleKey, ...results.roles[roleKey] })))!;
   const direct = buildAnalysis(data, keys)!;

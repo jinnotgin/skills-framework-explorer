@@ -43,3 +43,44 @@ export function requirements(skills: (GlobalSkillAnalysis | UniqueSkillAnalysis)
     ]),
   ];
 }
+
+export function skillCodes(skill?: Pick<UniqueSkillAnalysis, 'tscs'> | null) {
+  return [...new Set(skill?.tscs.map((t) => t.code))].join(', ');
+}
+
+export function roleRequirements(roles: { label: string; skills: UniqueSkillAnalysis[]; unmapped?: SkillTsc[] }[]) {
+  const rows = [['Role', ...requirements([])[0]]];
+  for (const role of roles) {
+    for (const row of requirements(role.skills, role.unmapped).slice(1)) rows.push([role.label, ...row]);
+  }
+  return rows;
+}
+
+export interface ReportScope {
+  name: string;
+  roles: string[];
+  filter: string;
+  date: string;
+  source: string;
+}
+
+export function reportFilename(scope: ReportScope, format: 'Excel' | 'Summary' | 'Requirements') {
+  const clean = (s: string) =>
+    s
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .slice(0, 36)
+      .replace(/^-|-$/g, '');
+  const roles = scope.roles.length <= 2 ? scope.roles.map(clean).join('_') : scope.roles.length + '-roles';
+  return (
+    [scope.name, roles, clean(scope.filter), scope.date, format === 'Excel' ? '' : format].filter(Boolean).join('_') +
+    (format === 'Excel' ? '.xlsx' : '.csv')
+  );
+}
+
+export function csvRows(rows: string[][], scope: ReportScope) {
+  const selected = scope.roles.length <= 2 ? scope.roles.join(' / ') : scope.roles.length + ' roles';
+  return rows.map((row, i) => [
+    ...row,
+    ...(i ? [selected, scope.filter, scope.date, scope.source] : ['Selection', 'Filter', 'Export date (UTC)', 'Dataset']),
+  ]);
+}
