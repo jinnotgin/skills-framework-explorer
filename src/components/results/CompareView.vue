@@ -77,7 +77,7 @@
         <button v-if="store.matrixSearchQuery || store.compareFilter !== 'all'" class="link" @click="clearFilters">Clear filters</button>
       </p>
       <div v-else class="matrix-scroll overflow-auto">
-        <table class="dense-table matrix" :class="{ compact }" :style="{ minWidth: firstWidth + visibleRoles.length * columnWidth + 'px' }">
+        <table class="dense-table matrix" :class="{ compact: compact && !ui.isMobile }" :style="{ minWidth: firstWidth + visibleRoles.length * columnWidth + 'px' }">
           <colgroup>
             <col :style="{ width: firstWidth + 'px' }" />
             <col v-for="r in visibleRoles" :key="r.key" />

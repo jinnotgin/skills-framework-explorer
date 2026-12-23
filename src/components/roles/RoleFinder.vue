@@ -374,5 +374,17 @@ small {
   .finder:not(.picker) thead {
     display: none;
   }
+  td:nth-child(2) {
+    padding: 11px 14px 11px 0;
+  }
+  .name {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  small {
+    margin-top: 4px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
 }
 </style>

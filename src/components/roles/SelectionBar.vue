@@ -197,7 +197,7 @@ p {
     z-index: 39;
     gap: 8px;
     min-height: 56px;
-    padding: 6px calc(10px + var(--safe-right)) 6px calc(10px + var(--safe-left));
+    padding: 6px calc(16px + var(--safe-right)) 6px calc(16px + var(--safe-left));
     border-top: 1px solid var(--border-default);
     border-bottom: 0;
     box-shadow: 0 -4px 14px #1b20350d;

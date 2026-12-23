@@ -85,7 +85,7 @@
         :contained="false"
         table-class="dense-table role-skills-table"
         :items="filteredSkills"
-        :item-height="explorerStore.matrix.compact ? 46 : 64"
+        :item-height="explorerStore.matrix.compact && !uiStore.isMobile ? 46 : 64"
         :column-count="4"
         item-key="skillKey"
       >
@@ -117,7 +117,6 @@
           >
             <td>
               <button class="row-title font-medium text-[var(--text-primary)]" tabindex="-1">{{ skill.title }}</button>
-              <small class="mobile-context" v-if="skill.isEmerging || skill.isCasl">{{ [skill.isEmerging ? 'Emerging' : '',skill.isCasl ? 'CASL' : ''].filter(Boolean).join(' · ') }}</small>
               <SkillReference v-if="skill.subtitle" :text="skill.subtitle" :hint="matchHint(skill, skillQuery)" />
             </td>
             <td>
@@ -137,6 +136,7 @@
             <td>
               <div class="flex flex-wrap gap-2">
                 <LevelMark v-for="level in skill.proficiencyLevels" :key="level" :level="level" />
+                <small class="mobile-context" v-if="skill.isEmerging || skill.isCasl">{{ [skill.isEmerging ? 'Emerging' : '',skill.isCasl ? 'CASL' : ''].filter(Boolean).join(' · ') }}</small>
               </div>
             </td>
             <td>
@@ -178,10 +178,12 @@ import UiVirtualTable from '../ui/UiVirtualTable.vue';
 import { formatRoleLabel, formatTscCcsTypeLabel, isGenericSkillType } from '../../lib/skills-framework/utils';
 import { useDatasetStore } from '../../stores/dataset';
 import { useExplorerStore } from '../../stores/explorer';
+import { useUiStore } from '../../stores/ui';
 import type { UniqueSkillAnalysis } from '../../lib/skills-framework/types';
 
 const datasetStore = useDatasetStore();
 const explorerStore = useExplorerStore();
+const uiStore = useUiStore();
 
 const skillQuery = ref('');
 

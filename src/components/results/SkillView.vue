@@ -38,14 +38,14 @@
       table-class="skill-grid"
       :items="filteredSkills"
       :item-height="height"
-      :column-count="columns.length + 1"
+      :column-count="columns.length + (uiStore.isMobile ? 0 : 1)"
       item-key="skillKey"
     >
       <template #colgroup>
         <col :style="{ width: wide ? actualSkillWidth + 'px' : undefined }" />
         <col v-if="wide" />
         <col :style="{ width: actualLevelsWidth + 'px' }" />
-        <col class="tools-col" />
+        <col v-if="!uiStore.isMobile" class="tools-col" />
       </template>
       <template #header>
         <tr>
@@ -78,7 +78,7 @@
               @reset="levelsWidth = 156"
             />
           </th>
-          <th><span class="sr-only">Actions</span></th>
+          <th v-if="!uiStore.isMobile"><span class="sr-only">Actions</span></th>
         </tr>
       </template>
       <template #row="{ item: skill, index, rowStyle }">
@@ -113,7 +113,8 @@
               }}</span>
             </div>
           </td>
-          <td @click.stop @dblclick.stop>
+          <!-- Phones are for browsing: a tap opens the skill, and copying lives in there. -->
+          <td v-if="!uiStore.isMobile" @click.stop @dblclick.stop>
             <div class="row-tools">
               <UiCopyButton
                 variant="ghost"
@@ -199,7 +200,7 @@ const sectorOptions = computed(() => {
 });
 
 const table = ref<InstanceType<typeof UiVirtualTable>>();
-const height = computed(() => (explorerStore.matrix.compact ? 46 : 64));
+const height = computed(() => (explorerStore.matrix.compact && !uiStore.isMobile ? 46 : 64));
 const single = computed(() => !showAllSkills.value && explorerStore.selectedRoleKeys.length === 1);
 const scope = computed(() => {
   const role = single.value && datasetStore.roleByKey[explorerStore.selectedRoleKeys[0]];
@@ -217,7 +218,7 @@ const skillWidth = ref<number | null>(null);
 const levelsWidth = ref(156);
 // Leave room for the reference or roles column when the inspector takes space.
 const maxLevelsWidth = computed(() => Math.max(102, Math.min(260, viewport.value - 426)));
-const actualLevelsWidth = computed(() => (viewport.value >= 560 ? Math.min(maxLevelsWidth.value, levelsWidth.value) : 84));
+const actualLevelsWidth = computed(() => (viewport.value >= 560 ? Math.min(maxLevelsWidth.value, levelsWidth.value) : uiStore.isMobile ? 102 : 84));
 const maxSkillWidth = computed(() => Math.max(160, viewport.value - actualLevelsWidth.value - 86 - 176));
 const actualSkillWidth = computed(() =>
   Math.min(maxSkillWidth.value, skillWidth.value ?? Math.round((viewport.value - actualLevelsWidth.value - 86) / 2)),
@@ -552,8 +553,17 @@ tr:focus-within .row-tools,
 @media (max-width: 1023px) {
   .skill-index {
     /* On its side a phone has too little height left, so there the page scrolls too. */
-    height: max(420px, calc(100dvh - 206px - var(--safe-top) - var(--safe-bottom)));
+    height: max(420px, calc(100dvh - 220px - var(--safe-top) - var(--safe-bottom)));
     flex: none;
+    gap: 16px;
+  }
+  .title-cell {
+    font-size: 15px;
+    line-height: 21px;
+  }
+  :deep(.skill-reference) {
+    font-size: 12.5px;
+    line-height: 20px;
   }
   .index-tools {
     flex-wrap: wrap;
@@ -568,21 +578,13 @@ tr:focus-within .row-tools,
   :deep(.skill-grid) {
     min-width: 0;
   }
-  .tools-col {
-    width: 44px;
-  }
-  .row-tools {
-    opacity: 1;
-  }
-  .row-tools > button {
-    display: none;
-  }
   th,
   td {
-    padding: 0 6px;
+    padding: 0 6px 0 16px;
   }
+  th:last-child,
   td:last-child {
-    padding: 0;
+    padding: 0 14px 0 8px;
   }
   .scope button {
     min-height: 36px;

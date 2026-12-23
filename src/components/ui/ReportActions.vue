@@ -1,7 +1,7 @@
 <template>
   <div ref="root" class="report-tools" @keydown.esc.stop="close" @focusout="leave">
     <button ref="trigger" class="excel-btn" :disabled="!count || busy" :aria-expanded="open" @click="toggle">
-      <Download :size="15" />{{ busy ? 'Preparing…' : 'Export' }}<ChevronDown :size="14" />
+      <Download :size="15" /><span :class="{ busy }">{{ busy ? 'Preparing…' : 'Export' }}</span><ChevronDown :size="14" />
     </button>
     <!-- The top layer keeps it clear of scroll areas and the bars at the bottom of a phone. -->
     <div v-if="open" ref="panel" popover="manual" class="export-options" :style="place" role="group" aria-label="Export options">
@@ -162,6 +162,7 @@ async function download(format: 'Excel' | 'Summary' | 'Requirements' | 'Copy' | 
 <style scoped>
 .report-tools {
   position: relative;
+  gap: 0;
   margin-left: auto;
 }
 .export-options,
@@ -217,5 +218,23 @@ async function download(format: 'Excel' | 'Summary' | 'Requirements' | 'Copy' | 
   width: 16px;
   height: 16px;
   flex: none;
+}
+/* Exporting is desk work. On a phone it steps back to a quiet icon. */
+@media (max-width: 1023px) {
+  .excel-btn {
+    border-color: var(--line-control);
+    background: white;
+    color: var(--text-primary);
+  }
+  .excel-btn > span:not(.busy) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .excel-btn > :last-child {
+    display: none;
+  }
 }
 </style>
