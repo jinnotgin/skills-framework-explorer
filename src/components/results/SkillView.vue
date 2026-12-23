@@ -22,13 +22,7 @@
           aria-label="Search skills"
           placeholder="Search skills, codes, knowledge or abilities"
       /></label>
-      <label class="density">
-        <ListFilter :size="15" />
-        <select v-model="density" aria-label="Row density">
-          <option value="compact">Compact</option>
-          <option value="comfortable">Comfortable</option>
-        </select>
-      </label>
+      <DensityControl />
     </div>
     <UiVirtualTable
       v-if="filteredSkills.length"
@@ -143,7 +137,8 @@ import SkillReference from '../ui/SkillReference.vue';
 import { matchHint, matchRank, scopeSkill } from '../../lib/skills-framework/workbench';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
-import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, Maximize2, Search } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, ArrowUpDown, Maximize2, Search } from 'lucide-vue-next';
+import DensityControl from '../ui/DensityControl.vue';
 import ResizeGrip from '../ui/ResizeGrip.vue';
 import type { GlobalSkillAnalysis } from '../../lib/skills-framework/types';
 import UiCopyButton from '../ui/UiCopyButton.vue';
@@ -186,11 +181,7 @@ function clearScope() {
 }
 
 const table = ref<InstanceType<typeof UiVirtualTable>>();
-const density = computed({
- get: () => explorerStore.matrix.compact ? 'compact' : 'comfortable',
- set: value => { explorerStore.matrix.compact = value === 'compact'; }
-});
-const height = computed(() => (density.value === 'compact' ? 46 : 64));
+const height = computed(() => (explorerStore.matrix.compact ? 46 : 64));
 const single = computed(() => explorerStore.selectedRoleKeys.length === 1);
 const scope = computed(() => {
   const role = single.value && datasetStore.roleByKey[explorerStore.selectedRoleKeys[0]];
@@ -389,7 +380,6 @@ onBeforeUnmount(() => {
   padding-bottom: 0;
 }
 .index-tools,
-.density,
 .role-cell,
 .levels,
 .row-tools {
@@ -402,18 +392,6 @@ onBeforeUnmount(() => {
 }
 .find {
   width: min(100%, 480px);
-}
-.density {
-  padding: 0 8px;
-  font-size: 12px;
-  border: 1px solid var(--border-default);
-  border-radius: 7px;
-  background: white;
-}
-.density select {
-  height: 33px;
-  cursor: pointer;
-  background: white;
 }
 .index-scroll {
   flex: 1;
@@ -544,8 +522,7 @@ tr:focus-within .row-tools,
   .row-tools {
     opacity: 1;
   }
-  .row-tools > button,
-  .density svg {
+  .row-tools > button {
     display: none;
   }
   th,
