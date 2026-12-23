@@ -2,10 +2,12 @@
   <fieldset class="sectors">
     <legend class="sr-only">Sectors</legend>
     <div class="sectors-head">
+      <div>
       <strong>Sectors</strong>
       <button v-if="modelValue.length" type="button" class="link" @click="$emit('update:modelValue', [])">Clear {{ modelValue.length }}</button>
+      </div>
+      <input v-model="query" class="field" type="search" aria-label="Filter sectors" placeholder="Filter sectors" />
     </div>
-    <input v-model="query" class="field" type="search" aria-label="Filter sectors" placeholder="Filter sectors" />
     <label v-for="item in visible" :key="item.sector" :class="{ on: modelValue.includes(item.sector) }">
       <input type="checkbox" :checked="modelValue.includes(item.sector)" @change="toggle(item.sector)" />
       <span>{{ item.sector }}</span>
@@ -41,12 +43,15 @@ function toggle(sector: string) {
   position: sticky;
   top: 0;
   z-index: 1;
+  padding: 6px 4px;
+  background: white;
+}
+.sectors-head div {
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: 38px;
-  padding: 0 10px;
-  background: white;
+  padding: 0 6px;
 }
 strong {
   font-weight: 640;
@@ -69,8 +74,6 @@ label.on {
   font-weight: 570;
 }
 .field {
-  margin: 0 4px 6px;
-  width: calc(100% - 8px);
   height: 32px;
 }
 label input {

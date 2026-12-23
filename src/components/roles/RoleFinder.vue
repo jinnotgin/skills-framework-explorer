@@ -221,7 +221,8 @@ watch(
 .finder-sectors {
   flex: none;
   width: 264px;
-  padding: 6px;
+  /* No top padding: rows would show above the sticky heading. */
+  padding: 0 6px 6px;
   overflow-y: auto;
   border-right: 1px solid var(--border-default);
 }
