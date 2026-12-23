@@ -4,32 +4,33 @@
   @font-face { font-family: Inter; src: url('../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'); font-weight: 100 900; }
   * { box-sizing: border-box; margin: 0; }
   body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: #1d1d2f; color: #fafafa; font-family: Inter; -webkit-font-smoothing: antialiased; }
-  .copy { position: absolute; left: 72px; top: 72px; bottom: 72px; width: 500px; display: flex; flex-direction: column; }
+  /* Both halves share a 72px margin: the logo meets the column heads, the tagline meets the last rule. */
+  .copy { position: absolute; left: 72px; top: 72px; height: 486px; width: 440px; display: flex; flex-direction: column; }
   .mark { width: 92px; margin-bottom: auto; }
-  h1 { font-size: 74px; line-height: 1.02; letter-spacing: -0.045em; font-weight: 700; }
-  p { margin-top: 26px; font-size: 27px; line-height: 1.4; color: #c9c5e4; }
-  /* Same lean as the mark, cropped by the card's edge. */
-  .sheet { position: absolute; left: 640px; top: -40px; width: 700px; height: 720px; background: #fff; transform: skewX(-8deg); overflow: hidden; }
-  .sheet > div { transform: skewX(8deg); padding: 92px 0 0 62px; }
-  .row { display: grid; grid-template-columns: 250px 130px 130px 130px; align-items: center; height: 104px; border-bottom: 1px solid #e3e5ec; color: #1d2031; }
-  .row > :first-child { font-size: 22px; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em; padding-right: 16px; }
-  .head { height: 84px; } .head span { font-size: 17px; font-weight: 600; line-height: 1.25; color: #50556b; }
-  .hot { background: linear-gradient(90deg, #fff0, #eeebff 60px); }
+  h1 { margin-left: -3px; font-size: 74px; line-height: 1.02; letter-spacing: -0.045em; font-weight: 700; }
+  p { margin: 24px 0 -8px; font-size: 26px; line-height: 1.4; color: #c9c5e4; }
+  /* Same lean as the mark. */
+  .sheet { position: absolute; left: 596px; top: 0; width: 800px; height: 630px; background: #fff; transform: skewX(-8deg); overflow: hidden; }
+  .sheet > div { position: absolute; left: 84px; top: 72px; width: 448px; transform: skewX(8deg); transform-origin: 50% 243px; }
+  .row { position: relative; display: grid; grid-template-columns: 1fr 88px 88px; column-gap: 24px; align-items: center; height: 106px; border-bottom: 1px solid #e3e5ec; color: #1d2031; }
+  .row > :first-child { font-size: 21px; line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; }
+  .head { height: 62px; align-items: start; } .head span { margin-top: -4px; font-size: 17px; font-weight: 600; line-height: 1.25; color: #50556b; }
+  .hot::before { content: ''; position: absolute; z-index: -1; inset: 0 -300px; background: #eeebff; }
   .level { display: flex; align-items: center; gap: 4px; font-size: 22px; font-weight: 700; }
-  .level i { width: 7px; height: 27px; border-radius: 2px; background: #dedbee; } .level b { margin-left: 7px; }
+  .level i { width: 7px; height: 27px; border-radius: 2px; background: #dedbee; } .level b { margin-left: auto; }
 </style>
 <div class="sheet"><div id="table"></div></div>
 <div class="copy">
   <svg class="mark" viewBox="4.4 6.9 23.2 18.2"><g transform="translate(12.55 6.9) skewX(-24)"><rect width="15" height="4.6" rx="1" fill="#c2b2ff"/><rect y="6.8" width="11" height="4.6" rx="1" fill="#ad99ff"/><rect y="13.6" width="7" height="4.6" rx="1" fill="#fafafa"/></g></svg>
   <h1>Skills Framework Explorer</h1>
-  <p>See what each job role needs, and where roles differ.</p>
+  <p>See what each job role needs,<br>and where roles differ.</p>
 </div>
 <script>
   const tones = { 3: '#715ecf', 4: '#5844c6', 5: '#4634a4' };
-  // Published levels for three Accountancy roles.
-  const rows = [['Auditor Independence', 4, 5, 4], ['Business Acumen', 4, 5, 4], ['Data Analytics', 3, 4, 4], ['Financial Statements Analysis', 4, 5, 3]];
+  // Published levels for two Accountancy roles.
+  const rows = [['Auditor Independence', 4, 5], ['Business Acumen', 4, 5], ['Data Analytics', 3, 4], ['Financial Statements Analysis', 4, 5]];
   const level = (n) => `<span class="level">${[1, 2, 3, 4, 5, 6].map((i) => `<i style="${i <= n ? 'background:' + tones[n] : ''}"></i>`).join('')}<b>${n}</b></span>`;
   document.getElementById('table').innerHTML =
-    '<div class="row head"><span></span><span>Audit<br>Senior</span><span>Audit<br>Manager</span><span>Internal<br>Audit AM</span></div>' +
+    '<div class="row head"><span></span><span>Audit<br>Senior</span><span>Audit<br>Manager</span></div>' +
     rows.map((r, i) => `<div class="row ${i === 2 ? 'hot' : ''}"><span>${r[0]}</span>${r.slice(1).map(level).join('')}</div>`).join('');
 </script>
