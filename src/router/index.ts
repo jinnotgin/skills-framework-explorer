@@ -24,6 +24,7 @@ export const router = createRouter({
     { name: 'roles', path: '/roles', component: loadRoleRoute, meta: { prefetch: loadRoleRoute } },
     { name: 'compare', path: '/compare', component: loadCompareRoute, meta: { prefetch: loadCompareRoute } },
     { name: 'skills', path: '/skills', component: loadSkillsRoute, meta: { prefetch: loadSkillsRoute } },
+    { name: 'about', path: '/about', component: () => import('../views/AboutRoute.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/roles' },
   ],
 });

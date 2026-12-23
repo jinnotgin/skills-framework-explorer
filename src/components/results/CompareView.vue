@@ -186,8 +186,12 @@ const roles = computed(
 );
 const comparable = computed(() => roles.value.filter((r) => r.available));
 const visibleRoles = computed(() => roles.value.slice(start.value, start.value + COLUMNS));
-const firstWidth = computed(() => (ui.isMobile ? 138 : 300));
-const columnWidth = computed(() => (ui.isMobile ? 112 : width.value));
+const firstWidth = computed(() => (ui.isMobile ? 130 : 300));
+const columnWidth = computed(() => {
+  if (!ui.isMobile) return width.value;
+  // Fit a pair within a 320px phone, keeping wider columns for scrollable comparisons.
+  return visibleRoles.value.length === 2 ? 78 : 112;
+});
 const gaps = computed(() => gapNote(roles.value.map((r) => ({ label: r.label, role: results.value!.roles[r.key] }))));
 
 const focusOptions = computed(() =>

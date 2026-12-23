@@ -3,7 +3,7 @@
     <div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></div>
     <h1>Skills Framework <span class="hidden sm:inline">Explorer</span></h1>
     <nav class="hidden lg:flex">
-      <RouterLink v-for="view in views" :key="view.path" :to="view.path">
+      <RouterLink v-for="view in views" :key="view.path" :to="view.path" :class="{ 'mt-auto': view === aboutView }">
         <component :is="view.icon" :size="16" />{{ view.label }}
       </RouterLink>
     </nav>
@@ -11,6 +11,15 @@
       views.find((v) => v.path === $route.path)?.label
     }}</span>
     <TermsHelp />
+    <RouterLink
+      :to="aboutView.path"
+      :aria-label="aboutView.label"
+      :title="aboutView.label"
+      class="grid size-[42px] shrink-0 place-items-center rounded-lg hover:bg-[var(--hover)] lg:hidden"
+      active-class="bg-[var(--primary-soft)] text-[var(--primary-strong)]"
+    >
+      <component :is="aboutView.icon" :size="17" />
+    </RouterLink>
     <button class="icon-btn data" :class="{ uploaded: data.importMode === 'upload' }" :aria-label="'Data files: ' + source" :title="source" @click="$emit('openDataModal')">
       <Database :size="16" />
     </button>
@@ -20,7 +29,7 @@
 import { computed } from 'vue';
 import { ChevronRight, Database } from 'lucide-vue-next';
 import TermsHelp from '../ui/TermsHelp.vue';
-import { views } from '../../lib/views';
+import { aboutView, views } from '../../lib/views';
 import { useDatasetStore } from '../../stores/dataset';
 defineEmits<{ openDataModal: [] }>();
 const data = useDatasetStore();

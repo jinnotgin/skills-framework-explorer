@@ -15,7 +15,10 @@
     <AppHeader @open-data-modal="uiStore.setDataModalOpen(true)" />
 
     <main class="relative flex min-h-0 flex-1 pb-[calc(124px+var(--safe-bottom))] lg:overflow-hidden lg:pb-0">
-      <section :inert="uiStore.readerExpanded || (uiStore.isMobile && explorerStore.detail.open)" class="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div v-if="$route.name === 'about'" class="workspace-surface">
+        <RouterView />
+      </div>
+      <section v-else :inert="uiStore.readerExpanded || (uiStore.isMobile && explorerStore.detail.open)" class="flex min-h-0 min-w-0 flex-1 flex-col">
         <SelectionBar v-if="datasetStore.hasDataset && !datasetStore.isPreloading" />
         <div v-if="datasetStore.isPreloading" class="workspace-surface">
           <DatasetLoading />
@@ -26,7 +29,7 @@
         </div>
       </section>
 
-      <DetailPanel />
+      <DetailPanel v-if="$route.name !== 'about'" />
     </main>
 
     <footer class="border-t border-[var(--border-default)] bg-[var(--surface-overlay)]">

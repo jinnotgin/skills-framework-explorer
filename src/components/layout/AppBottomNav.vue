@@ -5,7 +5,7 @@
   >
     <div class="grid grid-cols-3 gap-2">
       <RouterLink
-        v-for="view in views"
+        v-for="view in primaryViews"
         :key="view.path"
         class="bottom-nav-btn"
         active-class="active"
@@ -23,6 +23,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router';
 
-import { views } from '../../lib/views';
+import { primaryViews } from '../../lib/views';
 import { prefetchRouteComponents } from '../../router';
 </script>

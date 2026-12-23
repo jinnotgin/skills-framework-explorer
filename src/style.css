@@ -391,11 +391,11 @@ input {
   width: 78px;
   flex-direction: column;
   gap: 6px;
-  padding: 82px 7px 0;
+  padding: 82px 7px 12px;
   background: var(--rail);
   color: var(--rail-text);
 }
-.mast a {
+.mast nav a {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -406,15 +406,15 @@ input {
   font-size: 11px;
   font-weight: 520;
 }
-.mast a svg {
+.mast nav a svg {
   width: 20px;
   height: 20px;
   stroke-width: 1.75;
 }
-.mast a:hover {
+.mast nav a:hover {
   background: var(--rail-hover);
 }
-.mast a.router-link-active {
+.mast nav a.router-link-active {
   background: var(--brand-light);
   color: var(--text-primary);
   font-weight: 650;
