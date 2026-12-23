@@ -53,7 +53,7 @@ const label = computed(() => {
 </script>
 <style scoped>
 .loading {
-  width: min(100%, 460px);
+  width: min(100% - 48px, 460px);
   margin: 16vh auto 0;
 }
 h2 {
