@@ -1,60 +1,78 @@
 <template>
   <div v-if="explorerStore.isAnalysisLoading" class="empty-results">
-    <div class="empty-results-icon">⏳</div>
     <h2>Loading comparison</h2>
     <p>Fetching the selected role analysis.</p>
   </div>
 
   <div v-else-if="!results" class="empty-results">
-    <div class="empty-results-icon">⚖️</div>
-    <h2>Run an analysis to compare roles</h2>
-    <p>Select and analyse at least two roles to compare shared skills and proficiency differences.</p>
+    <h2>Compare roles</h2>
+    <p>Select at least two roles to compare shared skills and proficiency differences.</p>
     <UiButton v-if="datasetStore.hasDataset" class="mt-4" variant="primary" @click="uiStore.setSidebarOpen(true)">
       Select roles
     </UiButton>
   </div>
 
   <div v-else-if="results.roleKeys.length < 2" class="empty-results">
-    <div class="empty-results-icon">⚖️</div>
     <h2>Select at least two roles</h2>
     <p>Compare becomes available once the analysis includes two or more roles.</p>
   </div>
 
-  <div v-else class="space-y-4">
-    <section class="page-panel px-5 py-4">
-      <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <h2 class="text-lg font-semibold text-[var(--text-primary)]">Compare roles</h2>
-          <p class="mt-1 text-sm text-[var(--text-secondary)]">Choose two analysed roles and review shared skills, missing skills, and mismatched levels.</p>
-        </div>
-        <div class="grid gap-3 md:grid-cols-2 xl:min-w-[36rem]">
-          <UiSelect v-model="role1Value">
-            <option v-for="role in roleOptions" :key="role.key" :value="role.key">{{ role.label }}</option>
-          </UiSelect>
-          <UiSelect v-model="role2Value">
-            <option v-for="role in roleOptions" :key="role.key" :value="role.key">{{ role.label }}</option>
-          </UiSelect>
-        </div>
+  <div v-else class="space-y-2">
+    <div class="view-title">
+      <div>
+        <h2>Compare roles</h2>
+        <p v-if="!unavailable">
+          {{ compareRows.length }} variants · {{ compareRows.filter((row) => matchesComparison(row, 'diff')).length }} differences
+        </p>
       </div>
-
-      <div class="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div class="flex flex-wrap gap-2">
+      <ReportActions
+        v-if="!unavailable"
+        name="Comparison"
+        :enabled="!!filteredRows.length"
+        :rows="comparisonRows"
+        :details="comparisonDetails"
+      />
+    </div>
+    <section class="page-panel p-3">
+      <div class="pair">
+        <span>1</span>
+        <UiSelect aria-label="Role 1" v-model="role1Value">
+          <option v-for="role in roleOptions" :key="role.key" :value="role.key">{{ role.label }}</option>
+        </UiSelect>
+        <button
+          class="icon-btn"
+          title="Swap roles"
+          aria-label="Swap roles"
+          @click="explorerStore.setCompareSelection(role2, role1)"
+        >
+          <ArrowLeftRight :size="16" />
+        </button>
+        <span>2</span>
+        <UiSelect aria-label="Role 2" v-model="role2Value">
+          <option v-for="role in roleOptions" :key="role.key" :value="role.key">{{ role.label }}</option>
+        </UiSelect>
+      </div>
+      <div class="mt-3 flex flex-wrap items-center gap-2" v-if="!unavailable">
+        <div class="filter-tabs">
           <button
-            v-for="filter in filters"
+            v-for="filter in filters.slice(0, 3)"
             :key="filter.value"
-            class="rounded-[8px] border px-3 py-2 text-sm font-medium transition-colors"
-            :class="
-              explorerStore.compareFilter === filter.value
-                ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text-primary)]'
-                : 'border-[var(--border-default)] bg-[var(--surface-default)] text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]'
-            "
-            type="button"
+            :aria-pressed="explorerStore.compareFilter === filter.value"
             @click="explorerStore.setCompareFilter(filter.value)"
           >
             {{ filter.label }}
           </button>
         </div>
-
+        <select
+          aria-label="More comparisons"
+          class="field max-w-48"
+          :value="filters.slice(0, 3).some((f) => f.value === explorerStore.compareFilter) ? '' : explorerStore.compareFilter"
+          @change="explorerStore.setCompareFilter(($event.target as HTMLSelectElement).value as CompareFilter)"
+        >
+          <option disabled value="">More filters</option>
+          <option v-for="f in filters.slice(3)" :key="f.value" :value="f.value">{{ f.label }}</option>
+        </select>
+        <span class="mr-auto text-xs">{{ filteredRows.length }} shown</span>
         <UiButton
           size="sm"
           variant="secondary"
@@ -67,20 +85,28 @@
       </div>
     </section>
 
-    <section class="table-shell overflow-visible">
-      <table class="compare-table">
+    <p v-if="unavailable" class="bg-amber-50 p-3" role="status">
+      Comparison unavailable. Missing requirements or mappings for {{ unavailable }}.
+    </p>
+    <section v-else class="table-shell overflow-visible">
+      <table class="compare-table comparison">
         <thead>
           <tr>
             <th>Skill</th>
-            <th>{{ role1Label }}</th>
-            <th>{{ role2Label }}</th>
+            <th>{{ uiStore.isMobile && role1 ? results.roles[role1].role : role1Label }}</th>
+            <th>{{ uiStore.isMobile && role2 ? results.roles[role2].role : role2Label }}</th>
           </tr>
         </thead>
         <tbody>
+          <tr v-if="!filteredRows.length">
+            <td colspan="3">No variants match this comparison.</td>
+          </tr>
           <tr
             v-for="row in filteredRows"
             :key="row.skillKey"
             :class="{ active: isActiveRow(row.skillKey) }"
+            tabindex="0"
+            @keydown.enter.self="openCompareDetail(row.skillKey, row.title)"
             @click="openCompareDetail(row.skillKey, row.title)"
           >
             <td>
@@ -90,50 +116,30 @@
             <td>
               <div v-if="row.skill1" class="space-y-2">
                 <div class="flex flex-wrap gap-2">
-                  <span
-                    v-for="level in row.skill1.proficiencyLevels.slice().reverse()"
-                    :key="level"
-                    class="level-badge"
-                    :class="{ 'border-[var(--warning)] bg-[var(--warning-soft)]': highlightLeft(row, level) }"
-                  >
-                    {{ formatLevelBadge(level) }}
-                  </span>
+                  <LevelMark v-for="level in row.skill1.proficiencyLevels" :key="level" :level="level" />
                 </div>
-                <div
-                  v-if="explorerStore.compareShowDescriptions"
-                  class="space-y-1 text-xs text-[var(--text-muted)]"
-                >
+                <div v-if="explorerStore.compareShowDescriptions" class="space-y-1 text-xs text-[var(--text-muted)]">
                   <div v-for="level in row.skill1.proficiencyLevels.slice().reverse()" :key="`left-${row.title}-${level}`">
                     <span class="font-medium text-[var(--text-secondary)]">{{ formatLevelHeading(level) }}:</span>
                     {{ levelDescription(row.skill1, level) || 'No description available.' }}
                   </div>
                 </div>
               </div>
-              <span v-else class="text-sm text-[var(--text-muted)]">Not required</span>
+              <span v-else class="text-sm text-[var(--text-muted)]">No assignment</span>
             </td>
             <td>
               <div v-if="row.skill2" class="space-y-2">
                 <div class="flex flex-wrap gap-2">
-                  <span
-                    v-for="level in row.skill2.proficiencyLevels.slice().reverse()"
-                    :key="level"
-                    class="level-badge"
-                    :class="{ 'border-[var(--warning)] bg-[var(--warning-soft)]': highlightRight(row, level) }"
-                  >
-                    {{ formatLevelBadge(level) }}
-                  </span>
+                  <LevelMark v-for="level in row.skill2.proficiencyLevels" :key="level" :level="level" />
                 </div>
-                <div
-                  v-if="explorerStore.compareShowDescriptions"
-                  class="space-y-1 text-xs text-[var(--text-muted)]"
-                >
+                <div v-if="explorerStore.compareShowDescriptions" class="space-y-1 text-xs text-[var(--text-muted)]">
                   <div v-for="level in row.skill2.proficiencyLevels.slice().reverse()" :key="`right-${row.title}-${level}`">
                     <span class="font-medium text-[var(--text-secondary)]">{{ formatLevelHeading(level) }}:</span>
                     {{ levelDescription(row.skill2, level) || 'No description available.' }}
                   </div>
                 </div>
               </div>
-              <span v-else class="text-sm text-[var(--text-muted)]">Not required</span>
+              <span v-else class="text-sm text-[var(--text-muted)]">No assignment</span>
             </td>
           </tr>
         </tbody>
@@ -143,13 +149,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import { FileText } from 'lucide-vue-next';
+import ReportActions from '../ui/ReportActions.vue';
+import { requirements } from '../../lib/skills-framework/report';
+import { incomplete, matchesComparison } from '../../lib/skills-framework/workbench';
+import { computed, watch } from 'vue';
+import LevelMark from '../ui/LevelMark.vue';
+import type { CompareFilter } from '../../lib/skills-framework/types';
+import { FileText, ArrowLeftRight } from 'lucide-vue-next';
 
 import UiButton from '../ui/UiButton.vue';
 import UiSelect from '../ui/UiSelect.vue';
 import { buildCompareRows } from '../../lib/skills-framework/analysis';
-import { formatLevelBadge, formatLevelHeading, formatRoleLabel, getLevelSortValue } from '../../lib/skills-framework/utils';
+import { formatLevelHeading, formatRoleLabel } from '../../lib/skills-framework/utils';
 import { useDatasetStore } from '../../stores/dataset';
 import { useExplorerStore } from '../../stores/explorer';
 import { useUiStore } from '../../stores/ui';
@@ -161,7 +172,11 @@ const uiStore = useUiStore();
 const filters = [
   { value: 'all', label: 'All' },
   { value: 'shared', label: 'Shared skills' },
-  { value: 'diff', label: 'Gaps only' },
+  { value: 'diff', label: 'Differences' },
+  { value: 'levels', label: 'Different levels' },
+  { value: 'higher', label: 'Higher max in 1' },
+  { value: 'lower', label: 'Higher max in 2' },
+  { value: 'equal', label: 'Same levels' },
   { value: 'role1', label: 'Only in role 1' },
   { value: 'role2', label: 'Only in role 2' },
 ] as const;
@@ -217,47 +232,48 @@ const role2Value = computed({
   },
 });
 
+watch(
+  () => explorerStore.compareSelection,
+  () => {
+    if (explorerStore.detail.kind === 'compare-skill') explorerStore.closeDetail();
+  },
+);
 const role1Label = computed(() => (role1.value && results.value ? formatRoleLabel(results.value.roles[role1.value]) : 'Role 1'));
 const role2Label = computed(() => (role2.value && results.value ? formatRoleLabel(results.value.roles[role2.value]) : 'Role 2'));
 
 const compareRows = computed(() => buildCompareRows(results.value, role1.value, role2.value));
 
-const filteredRows = computed(() =>
-  compareRows.value.filter((row) => {
-    if (explorerStore.compareFilter === 'shared') {
-      return Boolean(row.skill1 && row.skill2);
-    }
-    if (explorerStore.compareFilter === 'role1') {
-      return Boolean(row.skill1 && !row.skill2);
-    }
-    if (explorerStore.compareFilter === 'role2') {
-      return Boolean(row.skill2 && !row.skill1);
-    }
-    if (explorerStore.compareFilter === 'diff') {
-      const leftMax = row.prof1.length ? Math.max(...row.prof1) : null;
-      const rightMax = row.prof2.length ? Math.max(...row.prof2) : null;
-      return !row.skill1 || !row.skill2 || leftMax !== rightMax;
-    }
-    return true;
-  }),
+const unavailable = computed(() =>
+  [role1.value, role2.value]
+    .flatMap((key) => {
+      const role = key && results.value?.roles[key];
+      return role && incomplete(role) ? [formatRoleLabel(role)] : [];
+    })
+    .join(', '),
 );
+const filteredRows = computed(() => compareRows.value.filter((row) => matchesComparison(row, explorerStore.compareFilter)));
+function comparisonRows() {
+  return [
+    ['Skill', 'Variant', role1Label.value, role2Label.value],
+    ...filteredRows.value.map((r) => [
+      r.title,
+      r.subtitle,
+      r.skill1?.proficiencyLevels.join(', ') ?? '',
+      r.skill2?.proficiencyLevels.join(', ') ?? '',
+    ]),
+  ];
+}
+function comparisonDetails() {
+  const first = requirements(filteredRows.value.flatMap((r) => r.skill1 ?? []));
+  const second = requirements(filteredRows.value.flatMap((r) => r.skill2 ?? []));
+  return [
+    ...first.map((row, i) => [i ? role1Label.value : 'Role', ...row]),
+    ...second.slice(1).map((row) => [role2Label.value, ...row]),
+  ];
+}
 
 function levelDescription(skill: NonNullable<(typeof compareRows.value)[number]['skill1']>, level: string) {
   return skill.proficiencies[level]?.proficiencyDescription ?? '';
-}
-
-function highlightLeft(row: (typeof compareRows.value)[number], level: string) {
-  const current = getLevelSortValue(level);
-  const leftMax = row.prof1.length ? Math.max(...row.prof1) : null;
-  const rightMax = row.prof2.length ? Math.max(...row.prof2) : null;
-  return current !== null && leftMax !== null && rightMax !== null && leftMax > rightMax && current === leftMax;
-}
-
-function highlightRight(row: (typeof compareRows.value)[number], level: string) {
-  const current = getLevelSortValue(level);
-  const leftMax = row.prof1.length ? Math.max(...row.prof1) : null;
-  const rightMax = row.prof2.length ? Math.max(...row.prof2) : null;
-  return current !== null && leftMax !== null && rightMax !== null && rightMax > leftMax && current === rightMax;
 }
 
 function isActiveRow(skillKey: string) {

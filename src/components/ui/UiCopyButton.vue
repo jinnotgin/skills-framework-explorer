@@ -34,7 +34,7 @@ import UiTooltip from './UiTooltip.vue';
 
 const props = withDefaults(
   defineProps<{
-    text: string;
+    text: string | (() => string);
     disabled?: boolean;
     tooltip?: string;
     successTooltip?: string;
@@ -77,7 +77,8 @@ onBeforeUnmount(() => {
 });
 
 async function handleClick() {
-  if (props.disabled || !props.text) {
+  const payload = typeof props.text === 'function' ? props.text() : props.text;
+  if (props.disabled || !payload) {
     return;
   }
 
@@ -85,17 +86,17 @@ async function handleClick() {
 
   try {
     if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(props.text);
+      await navigator.clipboard.writeText(payload);
     } else {
-      fallbackCopy(props.text);
+      fallbackCopy(payload);
     }
     copyState.value = 'done';
-    emit('copied', props.text);
+    emit('copied', payload);
   } catch (error) {
     try {
-      fallbackCopy(props.text);
+      fallbackCopy(payload);
       copyState.value = 'done';
-      emit('copied', props.text);
+      emit('copied', payload);
     } catch {
       copyState.value = 'error';
       emit('error', error);

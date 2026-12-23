@@ -42,3 +42,15 @@ The build and 18 tests passed. The 6.5 MB archive expands to about 148 MB of JSO
 ## Acceptance workflow
 
 Select roles from multiple sectors, change the selection without reopening a modal, compare two roles, inspect supporting statements, scan the matrix, export the filtered selection, then reopen the workspace. Check the same path with unavailable roles and workbook uploads. A user must be able to identify the source and scope of a result at every step.
+
+## Implementation checkpoint · 23 December 2026
+
+The [official portal](https://jobsandskills.swda.gov.sg/skills-frameworks) supplied the Q3 2026 framework, September unique skills and June mapping workbooks. The build stores source URLs, sheet names and SHA-256 digests in the [manifest](../public/data/skills-framework-data.meta.json). See the [release diff](data-changes.json) for exact additions, removals and unresolved keys.
+
+The refreshed catalogue has 2,030 roles, 44,535 assignments, 2,388 master titles and 3,579 derived variants. Of the assignments, 533 link to multiple distinct titles. The analysis keeps each link and counts the underlying assignment once. Twenty-nine roles lack published assignments. Sixty-one assignments lack a usable mapping, including 29 without a corresponding knowledge and abilities record. Forty code, level and title combinations refer to titles absent from the master. These remain visible with a mapping-only label.
+
+Browser checks covered switching sources, upload of the three official workbooks, selection, comparison, matrix, search by code, details, saved workspace restore, copy feedback, CSV and Excel downloads, desktop and mobile layouts. The 28 automated tests include a full-archive reconciliation and a matrix deep-link test. The scheduled job still needs its first run on GitHub after integration. Local workbook retrieval and a repeated no-change run succeeded.
+
+### Screenshots
+
+[Directory](reference/screenshots/directory.png) · [Comparison with inspector](reference/screenshots/comparison.png) · [Matrix](reference/screenshots/matrix.png) · [Phone](reference/screenshots/mobile.png)

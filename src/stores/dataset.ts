@@ -1,3 +1,4 @@
+import { markRaw } from 'vue';
 import { defineStore } from 'pinia';
 
 import { buildAnalysisResultsFromSkillIndex, buildSkillsIndex, compareSkillEntries } from '../lib/skills-framework/analysis';
@@ -72,9 +73,7 @@ function skillIndexToMap(skills: SkillIndexRecord[]) {
 
   return {
     globalSkillsIndex,
-    globalSkillKeys: [...skills]
-      .sort(compareSkillEntries)
-      .map((skill) => skill.skillKey),
+    globalSkillKeys: [...skills].sort(compareSkillEntries).map((skill) => skill.skillKey),
   };
 }
 
@@ -137,7 +136,11 @@ export const useDatasetStore = defineStore('dataset', {
       const { globalSkillsIndex, globalSkillKeys } = skillIndexToMap(skills);
       this.globalSkillsIndex = globalSkillsIndex;
       this.globalSkillKeys = globalSkillKeys;
-      this.globalSkillsResultsCache = buildCachedGlobalSkillsResults(skills, this.rolesCatalog.map((role) => role.key));
+      const results = buildCachedGlobalSkillsResults(
+        skills,
+        this.rolesCatalog.map((role) => role.key),
+      );
+      this.globalSkillsResultsCache = results ? markRaw(results) : null;
     },
     setRoleCatalog(roles: RoleSummary[]) {
       this.rolesCatalog = roles;
@@ -147,11 +150,15 @@ export const useDatasetStore = defineStore('dataset', {
 
       if (this.globalSkillKeys.length) {
         const skills = this.globalSkillKeys.map((skillKey) => this.globalSkillsIndex[skillKey]).filter(Boolean);
-        this.globalSkillsResultsCache = buildCachedGlobalSkillsResults(skills, this.rolesCatalog.map((role) => role.key));
+        const results = buildCachedGlobalSkillsResults(
+          skills,
+          this.rolesCatalog.map((role) => role.key),
+        );
+        this.globalSkillsResultsCache = results ? markRaw(results) : null;
       }
     },
     setDataset(dataset: NormalizedDataset | null, mode: ImportMode, workbookStatus?: Record<WorkbookKind, WorkbookStatus>) {
-      this.dataset = dataset;
+      this.dataset = dataset ? markRaw(dataset) : null;
       this.importMode = mode;
       this.workbookStatus = workbookStatus ?? emptyWorkbookStatus();
       this.error = '';

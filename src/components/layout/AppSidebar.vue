@@ -1,454 +1,263 @@
 <template>
-  <div
-    v-if="uiStore.sidebarOpen"
-    class="fixed inset-0 z-50 bg-[var(--overlay-scrim)] lg:flex lg:items-center lg:justify-center lg:px-4 lg:py-6"
-    @click.self="uiStore.setSidebarOpen(false)"
-  >
-    <div
-      class="flex h-[100dvh] w-full flex-col bg-[var(--surface-default)] shadow-[var(--shadow-subtle)] lg:h-[min(80vh,52rem)] lg:max-w-5xl lg:rounded-[10px] lg:border lg:border-[var(--border-default)]"
-    >
-      <template v-if="uiStore.isMobile">
-        <div class="flex items-start justify-between gap-4 border-b border-[var(--border-default)] px-5 pb-4 pt-5">
-          <div>
-            <div class="text-lg font-semibold text-[var(--text-primary)]">Role selection</div>
-            <div class="mt-1 text-sm leading-6 text-[var(--text-secondary)]">Search, filter, and stage roles for the next analysis.</div>
-          </div>
-          <button
-            class="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--border-default)] bg-[var(--surface-default)] text-[var(--text-secondary)]"
-            type="button"
-            @click="uiStore.setSidebarOpen(false)"
-          >
-            <X class="h-5 w-5" />
-          </button>
-        </div>
-
-        <div class="min-h-0 flex-1 overflow-y-auto">
-          <div class="sticky top-0 z-10 border-b border-[var(--border-default)] bg-[var(--surface-default)] px-5 py-4 shadow-[0_1px_0_rgba(215,226,240,0.8)]">
-            <div class="flex items-center justify-between gap-3">
-              <div>
-                <div class="text-sm font-semibold text-[var(--text-primary)]">{{ draftSelectedRoleKeys.length }} selected</div>
-                <div class="text-xs leading-5 text-[var(--text-muted)]">{{ visibleRoleCount }} visible roles</div>
-              </div>
-              <button
-                v-if="draftSelectedRoleKeys.length"
-                class="text-sm font-medium text-[var(--primary-strong)]"
-                type="button"
-                @click="showSelectedRoles = !showSelectedRoles"
-              >
-                {{ showSelectedRoles ? 'Hide selected' : 'Review selected' }}
-              </button>
-            </div>
-
-            <div class="mt-3 space-y-3">
-              <UiInput ref="searchInput" v-model="searchQuery" placeholder="Search roles, sectors, or tracks" />
-              <UiSelect v-model="sectorFilter">
-                <option value="">All sectors</option>
-                <option v-for="sector in datasetStore.sectors" :key="sector" :value="sector">{{ sector }}</option>
-              </UiSelect>
-            </div>
-
-            <div class="mt-3 flex items-center justify-between gap-3">
-              <div class="text-xs leading-5 text-[var(--text-muted)]">{{ analysisMessage }}</div>
-              <UiButton size="sm" variant="ghost" :disabled="!visibleRoleCount" @click="toggleAllVisible">
-                {{ allVisibleSelected ? 'Clear visible' : 'Select visible' }}
-              </UiButton>
-            </div>
-
-            <div v-if="showSelectedRoles && selectedRoleSummaries.length" class="mt-3 flex flex-wrap gap-2">
-              <button
-                v-for="role in selectedRoleSummaries"
-                :key="role.key"
-                class="inline-flex max-w-full items-center gap-2 rounded-[999px] border border-[var(--border-default)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-primary)]"
-                type="button"
-                @click="toggleRole(role.key)"
-              >
-                <span class="truncate">{{ role.role }}</span>
-                <X class="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
-              </button>
-            </div>
-          </div>
-
-          <div class="px-5 py-4 pb-32">
-            <div v-if="!datasetStore.roles.length" class="rounded-[10px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-4 py-8 text-center">
-              <Files class="mx-auto h-5 w-5 text-[var(--text-muted)]" />
-              <div class="mt-3 text-sm font-semibold text-[var(--text-primary)]">No roles loaded</div>
-              <div class="mt-1 text-sm text-[var(--text-secondary)]">
-                Load the bundled data or upload the latest SkillsFuture workbooks from the data files dialog.
-              </div>
-            </div>
-
-            <div v-else class="space-y-5">
-              <section v-for="group in filteredGroups" :key="group.sector" class="space-y-2">
-                <button class="flex w-full items-center gap-2 text-left" type="button" @click="toggleSector(group.sector)">
-                  <ChevronRight class="h-4 w-4 shrink-0 text-[var(--text-muted)] transition" :class="{ 'rotate-90': expandedSectors.has(group.sector) }" />
-                  <div class="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">{{ group.sector }}</div>
-                  <span class="text-xs text-[var(--text-muted)]">{{ group.visibleRoles.length }}</span>
-                </button>
-
-                <div v-show="expandedSectors.has(group.sector)" class="grid gap-2">
-                  <button
-                    v-for="role in group.visibleRoles"
-                    :key="role.key"
-                    class="flex w-full items-start gap-3 rounded-[12px] border px-4 py-3 text-left transition-colors"
-                    :class="
-                      isSelected(role.key)
-                        ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
-                        : 'border-[var(--border-default)] bg-[var(--surface-default)]'
-                    "
-                    type="button"
-                    @click="toggleRole(role.key)"
-                  >
-                    <span
-                      class="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border text-xs font-semibold"
-                      :class="
-                        isSelected(role.key)
-                          ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                          : 'border-[var(--border-strong)] bg-[var(--surface-default)] text-transparent'
-                      "
-                    >
-                      ✓
-                    </span>
-                    <span class="min-w-0 flex-1">
-                      <span class="block text-sm font-semibold leading-5 text-[var(--text-primary)]">{{ role.role }}</span>
-                      <span class="mt-1 block text-sm leading-5 text-[var(--text-secondary)]">{{ role.track || 'General track' }}</span>
-                    </span>
-                  </button>
-                </div>
-              </section>
-            </div>
-          </div>
-        </div>
-
-        <div class="border-t border-[var(--border-default)] bg-[var(--surface-default)] px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 shadow-[0_-8px_24px_rgba(32,33,36,0.06)]">
-          <div class="flex items-center justify-between gap-3">
-            <UiButton size="sm" variant="ghost" :disabled="!draftSelectedRoleKeys.length" @click="clearDraftSelection">Clear</UiButton>
-            <UiButton variant="primary" :disabled="!canApplySelection" @click="analyze">
-              {{ mobileAnalyzeLabel }}
-            </UiButton>
-          </div>
-        </div>
-      </template>
-
-      <template v-else>
-        <div class="flex items-start justify-between gap-4 border-b border-[var(--border-default)] px-5 py-4">
-          <div>
-            <div class="text-base font-semibold text-[var(--text-primary)]">Role selection</div>
-            <div class="mt-1 text-sm text-[var(--text-secondary)]">Search, filter, and stage the roles you want in the current analysis.</div>
-          </div>
-          <button
-            class="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-default)] text-[var(--text-secondary)]"
-            type="button"
-            @click="uiStore.setSidebarOpen(false)"
-          >
-            <X class="h-4 w-4" />
-          </button>
-        </div>
-
-        <div class="grid min-h-0 flex-1 gap-0 lg:grid-cols-[minmax(0,1fr)_18rem]">
-          <section class="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-b border-[var(--border-default)] lg:border-b-0 lg:border-r">
-            <div class="border-b border-[var(--border-default)] px-5 py-4">
-              <div class="flex items-center justify-between gap-3">
-                <div class="text-sm text-[var(--text-secondary)]">{{ visibleRoleCount }} visible roles</div>
-                <UiButton size="sm" variant="ghost" :disabled="!visibleRoleCount" @click="toggleAllVisible">
-                  {{ allVisibleSelected ? 'Clear visible' : 'Select visible' }}
-                </UiButton>
-              </div>
-
-              <div class="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem]">
-                <UiInput ref="searchInput" v-model="searchQuery" placeholder="Search roles, sectors, or tracks" />
-                <UiSelect v-model="sectorFilter">
-                  <option value="">All sectors</option>
-                  <option v-for="sector in datasetStore.sectors" :key="sector" :value="sector">{{ sector }}</option>
-                </UiSelect>
-              </div>
-            </div>
-
-            <div class="min-h-0 overflow-y-auto px-5 py-4">
-              <div v-if="!datasetStore.roles.length" class="rounded-[8px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-4 py-6 text-center">
-                <Files class="mx-auto h-5 w-5 text-[var(--text-muted)]" />
-                <div class="mt-3 text-sm font-semibold text-[var(--text-primary)]">No roles loaded</div>
-                <div class="mt-1 text-sm text-[var(--text-secondary)]">
-                  Load the bundled data or upload the latest SkillsFuture workbooks from the data files dialog.
-                </div>
-              </div>
-
-              <div v-else class="space-y-4">
-                <section
-                  v-for="group in filteredGroups"
-                  :key="group.sector"
-                  class="border-b border-[var(--border-default)] pb-3 last:border-b-0"
-                >
-                  <button class="flex w-full items-center gap-2 text-left" type="button" @click="toggleSector(group.sector)">
-                    <ChevronRight class="h-4 w-4 shrink-0 text-[var(--text-muted)] transition" :class="{ 'rotate-90': expandedSectors.has(group.sector) }" />
-                    <div class="min-w-0 flex-1">
-                      <div class="truncate text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">{{ group.sector }}</div>
-                    </div>
-                    <span class="text-xs text-[var(--text-muted)]">{{ group.visibleRoles.length }}</span>
-                  </button>
-
-                  <div v-show="expandedSectors.has(group.sector)" class="mt-2 grid gap-1.5">
-                    <button
-                      v-for="role in group.visibleRoles"
-                      :key="role.key"
-                      class="flex w-full items-start gap-3 rounded-[8px] border border-transparent px-2 py-2 text-left transition-colors hover:bg-[var(--surface-muted)]"
-                      :class="{ 'border-[var(--border-strong)] bg-[var(--surface-muted)]': isSelected(role.key) }"
-                      type="button"
-                      @click="toggleRole(role.key)"
-                    >
-                      <span
-                        class="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border text-[10px] font-semibold"
-                        :class="
-                          isSelected(role.key)
-                            ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                            : 'border-[var(--border-strong)] bg-[var(--surface-default)] text-transparent'
-                        "
-                      >
-                        ✓
-                      </span>
-                      <span class="min-w-0 flex-1">
-                        <span class="block text-[13px] font-medium leading-5 text-[var(--text-primary)]">{{ role.role }}</span>
-                        <span class="mt-0.5 block text-xs leading-4 text-[var(--text-muted)]">{{ role.track || 'General track' }}</span>
-                      </span>
-                    </button>
-                  </div>
-                </section>
-              </div>
-            </div>
-          </section>
-
-          <section class="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto]">
-            <div class="border-b border-[var(--border-default)] px-4 py-4">
-              <div class="text-sm font-semibold text-[var(--text-primary)]">{{ draftSelectedRoleKeys.length }} selected</div>
-              <div class="mt-1 text-xs leading-5 text-[var(--text-muted)]">{{ analysisMessage }}</div>
-            </div>
-
-            <div class="min-h-0 overflow-y-auto px-4 py-4">
-              <ul v-if="selectedRoleSummaries.length" class="space-y-2">
-                <li
-                  v-for="role in selectedRoleSummaries"
-                  :key="role.key"
-                  class="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-muted)] px-3 py-2 text-sm"
-                >
-                  <span class="min-w-0 truncate text-[var(--text-secondary)]">{{ role.role }}</span>
-                  <button
-                    class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-default)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-soft)]"
-                    type="button"
-                    :aria-label="`Remove ${role.role}`"
-                    :title="`Remove ${role.role}`"
-                    @click="toggleRole(role.key)"
-                  >
-                    <X class="h-3.5 w-3.5" />
-                  </button>
-                </li>
-              </ul>
-              <div v-else class="rounded-[8px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-4 py-6 text-center text-sm text-[var(--text-secondary)]">
-                No roles selected yet.
-              </div>
-            </div>
-
-            <div class="border-t border-[var(--border-default)] bg-[var(--surface-muted)] px-4 py-4">
-              <div class="flex items-center justify-between gap-3">
-                <UiButton size="sm" variant="ghost" :disabled="!draftSelectedRoleKeys.length" @click="clearDraftSelection">Clear</UiButton>
-                <UiButton variant="primary" :disabled="!canApplySelection" @click="analyze">
-                  {{ analyzeLabel }}
-                </UiButton>
-              </div>
-            </div>
-          </section>
-        </div>
-      </template>
+  <aside v-show="ui.sidebarOpen" class="catalog" aria-label="Role selection">
+    <div class="grid gap-2 border-b p-3">
+      <div class="flex items-center justify-between">
+        <strong class="flex items-center gap-2"><ListFilter :size="16" />Role filters</strong>
+        <button aria-label="Close role panel" @click="ui.setSidebarOpen(false)"><X :size="16" /></button>
+      </div>
+      <label class="find"
+        ><Search :size="15" /><input
+          ref="search"
+          v-model="store.roleSearchQuery"
+          class="field"
+          type="search"
+          aria-label="Find roles"
+          placeholder="Search roles"
+        /><kbd>/</kbd></label
+      >
+      <select v-model="store.sectorFilter" class="field" aria-label="Sector" @change="track = ''">
+        <option value="">All sectors</option>
+        <option v-for="s in data.sectors" :key="s">{{ s }}</option>
+      </select>
+      <select v-model="track" class="field" aria-label="Track">
+        <option value="">All tracks</option>
+        <option v-for="t in tracks" :key="t">{{ t }}</option>
+      </select>
+      <div class="flex justify-between">
+        <button class="link" :disabled="!store.hasSelection" :aria-pressed="selectedOnly" @click="selectedOnly = !selectedOnly">
+          {{ selectedOnly ? 'Show all' : 'Selected' }} ({{ store.selectedRoleKeys.length }})
+        </button>
+        <button class="link" :disabled="!store.hasSelection" @click="apply([])">Clear selection</button>
+      </div>
     </div>
-  </div>
+    <div class="flex justify-between bg-slate-100 px-3 py-2 text-xs">
+      <span>{{ matches.length.toLocaleString() }} {{ matches.length === 1 ? 'role' : 'roles' }}</span>
+      <button
+        v-if="!selectedOnly"
+        class="link"
+        :disabled="!matches.length"
+        @click="apply([...store.selectedRoleKeys, ...matches.map((r) => r.key)])"
+      >
+        Select all results
+      </button>
+    </div>
+    <div v-if="!store.hasSelection && route.name === 'roles' && !ui.isMobile" class="min-h-0 flex-1 overflow-y-auto px-3">
+      <div class="subhead"><ChartNoAxesColumn :size="14" />Roles by sector</div>
+      <button
+        class="sector-row"
+        v-for="item in breakdown"
+        :key="item.sector"
+        :aria-pressed="store.sectorFilter === item.sector"
+        @click="
+          store.sectorFilter = store.sectorFilter === item.sector ? '' : item.sector;
+          track = '';
+        "
+      >
+        <span>{{ item.sector }}</span><b>{{ item.count }}</b>
+        <i :style="{ width: (100 * item.count) / breakdown[0].count + '%' }"></i>
+      </button>
+    </div>
+    <div v-else class="min-h-0 flex-1 overflow-y-auto">
+      <label
+        v-for="role in matches.slice(0, limit)"
+        :key="role.key"
+        class="pick"
+        :class="{ chosen: store.selectedRoleSet.has(role.key) }"
+      >
+        <input type="checkbox" :checked="store.selectedRoleSet.has(role.key)" @change="toggle(role.key)" />
+        <span
+          ><b>{{ role.role }}</b
+          ><small>{{ role.sector }} · {{ role.track }}</small></span
+        >
+      </label>
+      <button v-if="matches.length > limit" class="link p-3" @click="limit += 100">Show more roles</button>
+      <p v-if="!matches.length" class="p-3">No matching roles</p>
+    </div>
+    <div class="grid gap-2 border-t p-3">
+      <div class="flex items-center justify-between">
+        <strong class="flex items-center gap-2"><Bookmark :size="15" />Workspaces</strong>
+        <button class="link" :disabled="!store.hasSelection" @click="startSaving"><Plus class="inline" :size="14" /> Save</button>
+      </div>
+      <form v-if="saving" class="flex gap-1" @submit.prevent="save">
+        <input
+          ref="nameField"
+          class="field"
+          required
+          maxlength="80"
+          aria-label="Workspace name"
+          placeholder="Workspace name"
+          v-model="draftName"
+          @keydown.esc.stop="saving = false"
+        />
+        <button class="icon-btn" aria-label="Confirm save"><Check :size="14" /></button>
+        <button type="button" class="icon-btn" aria-label="Cancel save" @click="saving = false"><X :size="14" /></button>
+      </form>
+      <div v-for="(item, i) in saved" :key="item.name" class="flex justify-between">
+        <button class="link truncate" @click="restore(item)">{{ item.name }} ({{ item.keys.length }})</button>
+        <button :aria-label="'Remove ' + item.name" @click="remove(i)"><Trash2 :size="14" /></button>
+      </div>
+      <span v-if="message" role="status">{{ message }}</span>
+      <button class="action lg:hidden" @click="ui.setSidebarOpen(false)">View results</button>
+    </div>
+  </aside>
 </template>
-
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from 'vue';
-import { ChevronRight, Files, X } from 'lucide-vue-next';
-
-import UiButton from '../ui/UiButton.vue';
-import UiInput from '../ui/UiInput.vue';
-import UiSelect from '../ui/UiSelect.vue';
+import { computed, ref, nextTick, onMounted, onBeforeUnmount, watch } from 'vue';
+import { X, Check, Search, Bookmark, ListFilter, Plus, Trash2, ChartNoAxesColumn } from 'lucide-vue-next';
+import { useRouter, useRoute } from 'vue-router';
 import { useDatasetStore } from '../../stores/dataset';
 import { useExplorerStore } from '../../stores/explorer';
 import { useUiStore } from '../../stores/ui';
-
-const datasetStore = useDatasetStore();
-const explorerStore = useExplorerStore();
-const uiStore = useUiStore();
-
-const expandedSectors = reactive(new Set<string>());
-const searchInput = ref<InstanceType<typeof UiInput> | null>(null);
-const draftSelectedRoleKeys = ref<string[]>([]);
-const showSelectedRoles = ref(false);
-
-const searchQuery = computed({
-  get: () => explorerStore.roleSearchQuery,
-  set: (value: string) => explorerStore.setRoleSearchQuery(value),
-});
-
-const sectorFilter = computed({
-  get: () => explorerStore.sectorFilter,
-  set: (value: string) => explorerStore.setSectorFilter(value),
-});
-
-const filteredGroups = computed(() => {
-  const query = explorerStore.roleSearchQuery.trim().toLowerCase();
-  const sector = explorerStore.sectorFilter;
-  const groups = new Map<string, typeof datasetStore.roles>();
-
-  for (const role of datasetStore.roles) {
-    if (sector && role.sector !== sector) {
-      continue;
-    }
-
-    const matchesQuery =
-      !query ||
-      role.role.toLowerCase().includes(query) ||
-      role.sector.toLowerCase().includes(query) ||
-      role.track.toLowerCase().includes(query);
-
-    if (!matchesQuery) {
-      continue;
-    }
-
-    if (!groups.has(role.sector)) {
-      groups.set(role.sector, []);
-    }
-
-    groups.get(role.sector)!.push(role);
-  }
-
-  return Array.from(groups.entries()).map(([sectorName, roles]) => ({
-    sector: sectorName,
-    visibleRoles: roles,
-  }));
-});
-
-const visibleRoles = computed(() => filteredGroups.value.flatMap((group) => group.visibleRoles));
-const visibleRoleCount = computed(() => visibleRoles.value.length);
-const allVisibleSelected = computed(() => visibleRoles.value.length > 0 && visibleRoles.value.every((role) => draftSelectedRoleKeys.value.includes(role.key)));
-
-const selectedRoleSummaries = computed(() =>
-  draftSelectedRoleKeys.value
-    .map((key) => datasetStore.roleByKey[key] ?? null)
-    .filter((role): role is NonNullable<typeof role> => Boolean(role)),
-);
-
-const analysisDirty = computed(() => {
-  const selected = [...draftSelectedRoleKeys.value].sort();
-  const analyzed = [...explorerStore.analyzedRoleKeys].sort();
-  return JSON.stringify(selected) !== JSON.stringify(analyzed);
-});
-
-const analysisMessage = computed(() => {
-  if (!draftSelectedRoleKeys.value.length) {
-    return explorerStore.analysisResults ? 'Update analysis to clear the current results.' : 'Choose roles for the next analysis.';
-  }
-  if (!explorerStore.analysisResults) {
-    return 'Run analysis to open the workbench.';
-  }
-  if (analysisDirty.value) {
-    return `Current results still reflect ${explorerStore.analyzedRoleKeys.length} analysed roles.`;
-  }
-  return 'Selection matches the current analysis.';
-});
-
-const canApplySelection = computed(
-  () => !explorerStore.isAnalysisLoading && (draftSelectedRoleKeys.value.length > 0 || Boolean(explorerStore.analysisResults)),
-);
-
-const analyzeLabel = computed(() => {
-  if (explorerStore.isAnalysisLoading) {
-    return 'Loading...';
-  }
-  if (!explorerStore.analysisResults) {
-    return 'Run analysis';
-  }
-  if (analysisDirty.value) {
-    return 'Update analysis';
-  }
-  return 'Refresh analysis';
-});
-
-const mobileAnalyzeLabel = computed(() => {
-  if (explorerStore.isAnalysisLoading) {
-    return 'Loading...';
-  }
-  if (draftSelectedRoleKeys.value.length > 0) {
-    const count = draftSelectedRoleKeys.value.length;
-    return `${analysisDirty.value ? 'Update' : 'Analyze'} ${count} role${count === 1 ? '' : 's'}`;
-  }
-  return analyzeLabel.value;
-});
-
-watch(
-  filteredGroups,
-  (groups) => {
-    if (!expandedSectors.size || explorerStore.roleSearchQuery) {
-      groups.forEach((group) => expandedSectors.add(group.sector));
-    }
+import type { CompareFilter } from '../../lib/skills-framework/types';
+const ui = useUiStore(),
+  store = useExplorerStore(),
+  data = useDatasetStore();
+const router = useRouter(),
+  route = useRoute();
+const search = ref<HTMLInputElement>();
+const track = computed({
+  get: () => store.trackFilter,
+  set: (v) => {
+    store.trackFilter = v;
   },
-  { immediate: true },
-);
-
+});
+const selectedOnly = ref(false),
+  limit = ref(100),
+  message = ref('');
+const breakdown = computed(() => {
+  const counts = new Map<string, number>();
+  for (const role of data.roles) counts.set(role.sector, (counts.get(role.sector) ?? 0) + 1);
+  return Array.from(counts, ([sector, count]) => ({ sector, count })).sort((a, b) => b.count - a.count);
+});
+const sectorRoles = computed(() => data.roles.filter((r) => !store.sectorFilter || store.sectorFilter === r.sector));
+const tracks = computed(() => [...new Set(sectorRoles.value.map((r) => r.track).filter(Boolean))].sort());
+const matches = computed(() => {
+  const q = store.roleSearchQuery.trim().toLowerCase();
+  if (selectedOnly.value && store.hasSelection) return store.selectedRoleKeys.map((k) => data.roleByKey[k]).filter(Boolean);
+  return sectorRoles.value.filter(
+    (r) => (!track.value || r.track === track.value) && [r.role, r.sector, r.track].join(' ').toLowerCase().includes(q),
+  );
+});
 watch(
-  () => uiStore.sidebarOpen,
-  async (isOpen) => {
-    if (!isOpen) {
-      return;
-    }
-
-    draftSelectedRoleKeys.value = [...explorerStore.selectedRoleKeys];
-    showSelectedRoles.value = false;
-    await nextTick();
-    searchInput.value?.focus();
+  () => [store.roleSearchQuery, store.sectorFilter, track.value],
+  () => {
+    selectedOnly.value = false;
+    limit.value = 100;
   },
 );
-
-function toggleSector(sector: string) {
-  if (expandedSectors.has(sector)) {
-    expandedSectors.delete(sector);
-  } else {
-    expandedSectors.add(sector);
+watch(
+  () => store.hasSelection,
+  (value) => {
+    if (!value) selectedOnly.value = false;
+  },
+);
+watch(
+  () => data.roles,
+  () => {
+    selectedOnly.value = false;
+  },
+);
+async function apply(keys: string[]) {
+  store.setSelection(keys);
+  if (!keys.length) selectedOnly.value = false;
+  await store.runAnalysis(data.dataset);
+}
+function toggle(key: string) {
+  store.toggleRole(key);
+  void apply(store.selectedRoleKeys);
+}
+type Workspace = {
+  matrix: typeof store.matrix;
+  name: string;
+  keys: string[];
+  sector: string;
+  track: string;
+  query: string;
+  skill: string;
+  path: string;
+  active: string | null;
+  pair: typeof store.compareSelection;
+  filter: CompareFilter;
+  descriptions: boolean;
+};
+const storageKey = 'sfe.workspaces.v1';
+const saved = ref<Workspace[]>([]);
+try {
+  saved.value = JSON.parse(localStorage.getItem(storageKey) || '[]');
+} catch {
+  message.value = 'Local storage unavailable';
+}
+function persist(items: Workspace[]) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(items));
+    saved.value = items;
+    message.value = '';
+  } catch {
+    message.value = 'Could not save locally';
   }
 }
-
-function isSelected(key: string) {
-  return draftSelectedRoleKeys.value.includes(key);
+const nameField = ref<HTMLInputElement>(),
+  saving = ref(false),
+  draftName = ref('');
+function startSaving() {
+  saving.value = true;
+  draftName.value = '';
+  void nextTick(() => nameField.value?.focus());
 }
-
-function toggleRole(key: string) {
-  if (draftSelectedRoleKeys.value.includes(key)) {
-    draftSelectedRoleKeys.value = draftSelectedRoleKeys.value.filter((roleKey) => roleKey !== key);
-    return;
+function save() {
+  const name = draftName.value.trim();
+  if (!name || !store.hasSelection) return;
+  if (saved.value.some((w) => w.name === name) && !window.confirm('Replace this workspace?')) return;
+  saving.value = false;
+  persist([
+    {
+      name,
+      matrix: { ...store.matrix },
+      keys: [...store.selectedRoleKeys],
+      sector: store.sectorFilter,
+      track: track.value,
+      query: store.roleSearchQuery,
+      skill: store.skillSearchQuery,
+      path: route.path,
+      active: store.activeRoleKey,
+      pair: { ...store.compareSelection },
+      filter: store.compareFilter,
+      descriptions: store.compareShowDescriptions,
+    },
+    ...saved.value.filter((w) => w.name !== name),
+  ]);
+}
+function remove(i: number) {
+  if (window.confirm('Remove this saved workspace?')) persist(saved.value.filter((_, index) => index !== i));
+}
+async function restore(w: Workspace) {
+  const keys = w.keys.filter((k) => data.roleByKey[k]);
+  message.value = keys.length === w.keys.length ? '' : 'Some roles are unavailable in this dataset.';
+  if (!keys.length) return;
+  if (route.path !== w.path) await router.push(w.path);
+  await apply(keys);
+  Object.assign(store.matrix, w.matrix);
+  store.setActiveRole(w.active);
+  store.setCompareSelection(w.pair.role1, w.pair.role2);
+  store.setCompareFilter(w.filter);
+  store.setCompareShowDescriptions(w.descriptions);
+  store.setRoleSearchQuery(w.query);
+  store.setSkillSearchQuery(w.skill);
+  store.setSectorFilter(w.sector);
+  track.value = w.track;
+  selectedOnly.value = false;
+}
+function shortcut(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    if (ui.dataModalOpen) ui.setDataModalOpen(false);
+    else if (store.detail.open) store.closeDetail();
+    else if (ui.isMobile) ui.setSidebarOpen(false);
   }
-
-  draftSelectedRoleKeys.value = [...draftSelectedRoleKeys.value, key];
+  if (e.key !== '/' || ui.dataModalOpen || (e.target as HTMLElement).closest('input,select,textarea,[contenteditable]')) return;
+  e.preventDefault();
+  ui.setSidebarOpen(true);
+  void nextTick(() => search.value?.focus());
 }
-
-function toggleAllVisible() {
-  if (!visibleRoles.value.length) {
-    return;
-  }
-
-  if (allVisibleSelected.value) {
-    const visibleKeys = new Set(visibleRoles.value.map((role) => role.key));
-    draftSelectedRoleKeys.value = draftSelectedRoleKeys.value.filter((key) => !visibleKeys.has(key));
-    return;
-  }
-
-  const nextKeys = new Set(draftSelectedRoleKeys.value);
-  visibleRoles.value.forEach((role) => nextKeys.add(role.key));
-  draftSelectedRoleKeys.value = Array.from(nextKeys);
-}
-
-function clearDraftSelection() {
-  draftSelectedRoleKeys.value = [];
-}
-
-async function analyze() {
-  explorerStore.setSelection(draftSelectedRoleKeys.value);
-  await explorerStore.runAnalysis(datasetStore.dataset, draftSelectedRoleKeys.value);
-  uiStore.setSidebarOpen(false);
-}
+onMounted(() => window.addEventListener('keydown', shortcut));
+onBeforeUnmount(() => window.removeEventListener('keydown', shortcut));
 </script>

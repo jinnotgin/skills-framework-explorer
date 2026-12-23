@@ -10,7 +10,7 @@
           <button
             class="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-default)] text-[var(--text-secondary)]"
             type="button"
-            @click="explorerStore.closeDetail()"
+            aria-label="Close details" @click="explorerStore.closeDetail()"
           >
             <X class="h-4 w-4" />
           </button>
@@ -62,14 +62,14 @@
                 </p>
 
                 <div v-if="currentRoleSkillLevel.knowledgeItems.length" class="detail-list-block knowledge">
-                  <div class="detail-list-heading knowledge">📚 Knowledge ({{ currentRoleSkillLevel.knowledgeItems.length }})</div>
+                  <div class="detail-list-heading knowledge">Knowledge ({{ currentRoleSkillLevel.knowledgeItems.length }})</div>
                   <ul class="detail-list">
                     <li v-for="item in currentRoleSkillLevel.knowledgeItems" :key="item">{{ item }}</li>
                   </ul>
                 </div>
 
                 <div v-if="currentRoleSkillLevel.abilityItems.length" class="detail-list-block ability">
-                  <div class="detail-list-heading ability">⚡ Abilities ({{ currentRoleSkillLevel.abilityItems.length }})</div>
+                  <div class="detail-list-heading ability">Abilities ({{ currentRoleSkillLevel.abilityItems.length }})</div>
                   <ul class="detail-list">
                     <li v-for="item in currentRoleSkillLevel.abilityItems" :key="item">{{ item }}</li>
                   </ul>
@@ -141,14 +141,14 @@
                 <p v-if="currentCompareLevel.proficiencyDescription" class="detail-blurb">{{ currentCompareLevel.proficiencyDescription }}</p>
 
                 <div v-if="currentCompareLevel.knowledgeItems.length" class="detail-list-block knowledge">
-                  <div class="detail-list-heading knowledge">📚 Knowledge ({{ currentCompareLevel.knowledgeItems.length }})</div>
+                  <div class="detail-list-heading knowledge">Knowledge ({{ currentCompareLevel.knowledgeItems.length }})</div>
                   <ul class="detail-list">
                     <li v-for="item in currentCompareLevel.knowledgeItems" :key="item">{{ item }}</li>
                   </ul>
                 </div>
 
                 <div v-if="currentCompareLevel.abilityItems.length" class="detail-list-block ability">
-                  <div class="detail-list-heading ability">⚡ Abilities ({{ currentCompareLevel.abilityItems.length }})</div>
+                  <div class="detail-list-heading ability">Abilities ({{ currentCompareLevel.abilityItems.length }})</div>
                   <ul class="detail-list">
                     <li v-for="item in currentCompareLevel.abilityItems" :key="item">{{ item }}</li>
                   </ul>
@@ -212,14 +212,14 @@
                 </p>
 
                 <div v-if="currentSkillCentricLevel.knowledgeItems.length" class="detail-list-block knowledge">
-                  <div class="detail-list-heading knowledge">📚 Knowledge ({{ currentSkillCentricLevel.knowledgeItems.length }})</div>
+                  <div class="detail-list-heading knowledge">Knowledge ({{ currentSkillCentricLevel.knowledgeItems.length }})</div>
                   <ul class="detail-list">
                     <li v-for="item in currentSkillCentricLevel.knowledgeItems" :key="item">{{ item }}</li>
                   </ul>
                 </div>
 
                 <div v-if="currentSkillCentricLevel.abilityItems.length" class="detail-list-block ability">
-                  <div class="detail-list-heading ability">⚡ Abilities ({{ currentSkillCentricLevel.abilityItems.length }})</div>
+                  <div class="detail-list-heading ability">Abilities ({{ currentSkillCentricLevel.abilityItems.length }})</div>
                   <ul class="detail-list">
                     <li v-for="item in currentSkillCentricLevel.abilityItems" :key="item">{{ item }}</li>
                   </ul>
@@ -273,7 +273,7 @@ import { ChevronDown, X } from 'lucide-vue-next';
 import { useRoute } from 'vue-router';
 
 import { compareTscEntries } from '../../lib/skills-framework/analysis';
-import { formatLevelBadge, formatLevelHeading, formatLevelSummary, sortLevels } from '../../lib/skills-framework/utils';
+import { formatLevelBadge, formatLevelHeading, formatLevelSummary, formatRoleLabel, sortLevels } from '../../lib/skills-framework/utils';
 import { useDatasetStore } from '../../stores/dataset';
 import { useExplorerStore } from '../../stores/explorer';
 import { useUiStore } from '../../stores/ui';
@@ -303,16 +303,6 @@ const analysisResults = computed(() => {
   return explorerStore.analysisResults;
 });
 const detail = computed(() => explorerStore.detail);
-
-watch(
-  () => [route.path, datasetStore.hasDataset, explorerStore.selectedRoleKeys.length],
-  ([path, hasDataset, selectedCount]) => {
-    if (path === '/skills' && hasDataset && selectedCount === 0) {
-      void datasetStore.ensureGlobalSkillsLoaded();
-    }
-  },
-  { immediate: true },
-);
 
 watch(
   () => detail.value.skillKey,
@@ -366,10 +356,10 @@ const compareSkillDetail = computed(() => {
     title: skill1?.title || skill2?.title || detail.value.skillTitle,
     subtitle: skill1?.subtitle || skill2?.subtitle || '',
     description: skill1?.description || skill2?.description || 'No description available.',
-    role1Label: role1.role,
-    role2Label: role2.role,
-    role1Levels: skill1 ? formatLevelSummary(skill1.proficiencyLevels) : 'Not required',
-    role2Levels: skill2 ? formatLevelSummary(skill2.proficiencyLevels) : 'Not required',
+    role1Label: formatRoleLabel(role1),
+    role2Label: formatRoleLabel(role2),
+    role1Levels: skill1 ? formatLevelSummary(skill1.proficiencyLevels) : 'No assignment',
+    role2Levels: skill2 ? formatLevelSummary(skill2.proficiencyLevels) : 'No assignment',
     levels: allLevels.map((level) => {
       const left = skill1?.proficiencies[level];
       const right = skill2?.proficiencies[level];

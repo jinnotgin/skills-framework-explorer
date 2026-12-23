@@ -1,5 +1,5 @@
 <template>
-  <div class="flex min-h-screen flex-col bg-[var(--bg-app)] text-[var(--text-primary)] lg:h-[100dvh] lg:overflow-hidden">
+  <div class="app-frame flex min-h-screen flex-col bg-[var(--bg-app)] text-[var(--text-primary)] lg:h-[100dvh] lg:overflow-hidden">
     <div
       v-if="uiStore.dragActive"
       class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-scrim)] px-4"
@@ -18,12 +18,10 @@
       @click="uiStore.setSidebarOpen(false)"
     ></div>
 
-    <AppHeader @open-role-selector="uiStore.setSidebarOpen(true)" @open-data-modal="uiStore.setDataModalOpen(true)" />
+    <AppHeader @open-data-modal="uiStore.setDataModalOpen(true)" />
 
-    <main
-      class="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 px-4 pb-24 pt-4 lg:overflow-hidden lg:px-6 lg:pb-6"
-      :class="explorerStore.detail.open ? 'lg:gap-6' : 'lg:gap-0'"
-    >
+    <main class="flex min-h-0 flex-1 pb-20 lg:overflow-hidden lg:pb-0">
+      <AppSidebar />
       <section class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div v-if="datasetStore.isPreloading" class="workspace-surface">
           <div class="empty-results">
@@ -36,6 +34,7 @@
           </div>
         </div>
         <div v-else class="workspace-surface">
+          <p v-if="datasetStore.error" role="alert" class="bg-red-50 p-3 text-red-800">{{ datasetStore.error }}</p>
           <RouterView />
         </div>
       </section>
@@ -60,11 +59,16 @@
           <div aria-hidden="true">|</div>
           <div>© {{ copyrightYearLabel }}</div>
         </div>
+        <div v-if="explorerStore.analysisResults" class="flex gap-4">
+          <span>{{ explorerStore.analysisResults.totalRoles }} roles</span>
+          <span>{{ new Set(Object.values(explorerStore.analysisResults.uniqueSkills).map(s => s.title)).size }} parent titles</span>
+          <span>{{ explorerStore.analysisResults.totalUniqueSkills }} variants</span>
+          <span>{{ explorerStore.analysisResults.totalTscs }} requirements</span>
+        </div>
         <div v-if="APP_VERSION" class="font-medium text-[var(--text-primary)] sm:text-right">v{{ APP_VERSION }}</div>
       </div>
     </footer>
 
-    <AppSidebar />
     <DataModal />
     <AppBottomNav @open-sidebar="uiStore.setSidebarOpen(true)" />
   </div>
@@ -116,15 +120,14 @@ async function processFiles(files: File[]) {
     return;
   }
 
-  await datasetStore.loadFromFiles(files);
-  explorerStore.resetForDatasetChange();
+  if (await datasetStore.loadFromFiles(files)) explorerStore.resetForDatasetChange();
   uiStore.setFileSectionExpanded(false);
   uiStore.setDragActive(false);
   dragCounter = 0;
 }
 
 function onDragEnter(event: DragEvent) {
-  if (!event.dataTransfer?.types.includes('Files')) {
+  if (uiStore.dataModalOpen || !event.dataTransfer?.types.includes('Files')) {
     return;
   }
   dragCounter += 1;

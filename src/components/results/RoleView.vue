@@ -1,44 +1,46 @@
 <template>
   <div v-if="explorerStore.isAnalysisLoading" class="empty-results">
-    <div class="empty-results-icon">⏳</div>
     <h2>Loading analysis</h2>
     <p>Fetching the selected role analysis.</p>
   </div>
 
-  <div v-else-if="!results" class="empty-results">
-    <div class="empty-results-icon">🎯</div>
-    <h2>Ready to explore roles?</h2>
-    <p>
-      {{
-        datasetStore.hasDataset
-          ? 'Select roles and run analysis to open the role workspace.'
-          : 'Load the bundled data or upload the latest workbooks, then select roles to begin.'
-      }}
-    </p>
-    <UiButton v-if="datasetStore.hasDataset" class="mt-4" variant="primary" @click="uiStore.setSidebarOpen(true)">
-      Filter roles
-    </UiButton>
-  </div>
+  <section v-else-if="!results && datasetStore.hasDataset" class="flex min-h-0 flex-1 flex-col">
+    <div class="view-title">
+      <div><h2>Role directory</h2><p>{{ directory.length.toLocaleString() }} roles across {{ new Set(directory.map(r => r.sector)).size }} sectors</p></div>
+      <input v-if="!uiStore.sidebarOpen" class="field max-w-xs" type="search" aria-label="Search directory" placeholder="Search roles" v-model="explorerStore.roleSearchQuery" />
+    </div>
+    <div class="page-panel overflow-auto">
+      <table class="dense-table directory">
+        <thead><tr><th>Job role</th><th>Sector</th><th>Track</th></tr></thead>
+        <tbody><tr v-for="r in directory.slice(0, shown)" :key="r.key" @click="inspect(r.key)">
+          <td><button class="link text-left">{{ r.role }}</button></td><td><span class="sector-tag" :data-color="datasetStore.sectors.indexOf(r.sector) % 5">{{ r.sector }}</span></td><td>{{ r.track }}</td>
+        </tr></tbody>
+      </table>
+      <button v-if="directory.length > shown" class="link p-3" @click="shown+=100">Show more roles</button>
+      <p v-if="!directory.length" class="p-3">No roles match the current filters.</p>
+    </div>
+  </section>
+  <div v-else-if="!results" class="empty-results"><h2>Load a dataset to browse roles</h2></div>
 
   <div v-else-if="!activeRole" class="empty-results">
-    <div class="empty-results-icon">📂</div>
     <h2>No analysed role is selected</h2>
     <p>Choose one of the analysed roles to inspect it.</p>
   </div>
 
-  <div v-else class="space-y-4">
+  <div v-else class="space-y-2">
+    <div class="view-title">
+      <div><h2>{{ activeRole.role }}</h2><p>{{ activeRole.sector }} · {{ activeRole.track }}</p></div>
+      <ReportActions name="Role" :enabled="!!(filteredSkills.length || unmapped.length)" :rows="roleRows" />
+    </div>
     <section class="page-panel overflow-hidden">
       <div class="border-b border-[var(--border-default)] px-4 py-3">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div class="w-full lg:w-[28rem]">
-            <UiSelect v-model="rolePickerValue">
+          <div class="min-w-0 flex-1">
+            <UiSelect aria-label="Active role" v-model="rolePickerValue">
               <option v-for="role in analyzedRoleOptions" :key="role.key" :value="role.key">{{ role.label }}</option>
             </UiSelect>
           </div>
-          <div class="text-left lg:text-right">
-            <div class="text-base font-semibold text-[var(--text-primary)]">{{ activeRole.sector }}</div>
-            <div class="mt-1 text-sm text-[var(--text-secondary)]">{{ activeRole.track }}</div>
-          </div>
+          <span class="text-xs">{{ activeRole.tscs.length }} requirements</span>
         </div>
       </div>
 
@@ -78,7 +80,7 @@
           <div class="flex items-center justify-between gap-3">
             <div>
               <h3 class="text-sm font-semibold text-[var(--text-primary)]">Critical work functions</h3>
-              <p class="mt-1 text-xs text-[var(--text-muted)]">Collapse this section when you want to focus on skills only.</p>
+
             </div>
             <UiButton size="sm" variant="ghost" @click="cwfOpen = !cwfOpen">
               {{ cwfOpen ? 'Hide' : 'Show' }}
@@ -102,22 +104,28 @@
 
     <section class="table-shell overflow-visible">
       <div class="border-b border-[var(--border-default)] px-4 py-3">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-semibold text-[var(--text-primary)]">Skills in this role ({{ activeRole.uniqueSkills.length }})</h3>
+            <h3 class="text-sm font-semibold text-[var(--text-primary)]">Skill variants ({{ filteredSkills.length }}{{ filteredSkills.length === activeRole.uniqueSkills.length ? '' : ' of ' + activeRole.uniqueSkills.length }})</h3>
           </div>
-          <div class="w-full max-w-sm">
-            <UiInput v-model="skillQuery" placeholder="Filter skills within this role" />
+
+          <div class="min-w-36 max-w-xs flex-1">
+            <UiInput v-model="skillQuery" aria-label="Filter role skills" placeholder="Skill, code or content" />
           </div>
         </div>
       </div>
 
+      <p v-if="!activeRole.tscs.length" role="status" class="bg-amber-50 p-3">Data unavailable. No requirements were published for this role.</p>
+      <details v-else-if="incomplete(activeRole)" class="bg-amber-50 p-3">
+        <summary class="cursor-pointer">Incomplete mapping · {{ unmapped.length }} unmatched requirements in this filter</summary>
+        <ul><li v-for="t in unmapped" :key="t.code+t.proficiency">{{ t.title }} · {{ t.code }} · {{ t.proficiency }}</li></ul>
+      </details>
       <UiVirtualTable
         v-if="filteredSkills.length"
         :contained="false"
         table-class="dense-table role-skills-table"
         :items="filteredSkills"
-        :item-height="84"
+        :item-height="54"
         :column-count="4"
         item-key="skillKey"
       >
@@ -141,10 +149,12 @@
           <tr
             :style="rowStyle"
             :class="{ active: isActiveSkill(skill.skillKey, activeRoleKey) }"
+            tabindex="0" @keydown.enter.self="openDetail(skill.skillKey, skill.title, activeRoleKey)"
             @click="openDetail(skill.skillKey, skill.title, activeRoleKey)"
           >
             <td>
               <div class="font-medium text-[var(--text-primary)]">{{ skill.title }}</div>
+              <small class="sm:hidden">{{ skillTypeLabel(skill) }}</small>
               <div v-if="skill.subtitle" class="mt-1 text-xs text-[var(--text-muted)]">{{ skill.subtitle }}</div>
             </td>
             <td>
@@ -163,7 +173,7 @@
             </td>
             <td>
               <div class="flex flex-wrap gap-2">
-                <span v-for="level in skill.proficiencyLevels" :key="level" class="level-badge">{{ formatLevelBadge(level) }}</span>
+                <LevelMark v-for="level in skill.proficiencyLevels" :key="level" :level="level" />
               </div>
             </td>
             <td>
@@ -177,7 +187,7 @@
         </template>
       </UiVirtualTable>
 
-      <div v-if="!filteredSkills.length" class="border-t border-[var(--border-default)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]">
+      <div v-if="!filteredSkills.length && !incomplete(activeRole)" class="border-t border-[var(--border-default)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]">
         No skills match this filter.
       </div>
     </section>
@@ -185,6 +195,10 @@
 </template>
 
 <script setup lang="ts">
+import LevelMark from '../ui/LevelMark.vue';
+import ReportActions from '../ui/ReportActions.vue';
+import { requirements } from '../../lib/skills-framework/report';
+import { matchesSkill, incomplete } from '../../lib/skills-framework/workbench';
 import { computed, ref, watch } from 'vue';
 import { Info } from 'lucide-vue-next';
 
@@ -193,7 +207,7 @@ import UiInput from '../ui/UiInput.vue';
 import UiSelect from '../ui/UiSelect.vue';
 import UiTooltip from '../ui/UiTooltip.vue';
 import UiVirtualTable from '../ui/UiVirtualTable.vue';
-import { formatLevelBadge, formatRoleLabel, formatTscCcsTypeLabel, isGenericSkillType } from '../../lib/skills-framework/utils';
+import { formatRoleLabel, formatTscCcsTypeLabel, isGenericSkillType } from '../../lib/skills-framework/utils';
 import { useDatasetStore } from '../../stores/dataset';
 import { useExplorerStore } from '../../stores/explorer';
 import { useUiStore } from '../../stores/ui';
@@ -243,12 +257,13 @@ const filteredSkills = computed(() => {
     return [];
   }
 
-  return role.uniqueSkills.filter((skill) => !query || skill.title.toLowerCase().includes(query));
+  return role.uniqueSkills.filter((skill) => matchesSkill(skill, query));
 });
 
 watch(
   () => explorerStore.activeRoleKey,
   () => {
+    if (explorerStore.detail.kind === 'role-skill') explorerStore.closeDetail();
     skillQuery.value = '';
     cwfOpen.value = false;
     descriptionExpanded.value = false;
@@ -278,5 +293,19 @@ function skillTypeLabel(skill: UniqueSkillAnalysis) {
 
 function isGenericSkill(skill: UniqueSkillAnalysis) {
   return isGenericSkillType(primaryTscCcsType(skill));
+}
+const shown = ref(100);
+const directory = computed(() => datasetStore.roles.filter(r =>
+  (!explorerStore.sectorFilter || explorerStore.sectorFilter === r.sector) &&
+  (!explorerStore.trackFilter || explorerStore.trackFilter === r.track) &&
+  [r.role,r.sector,r.track].join(' ').toLowerCase().includes(explorerStore.roleSearchQuery.trim().toLowerCase())));
+function inspect(key: string) {
+  explorerStore.setSelection([key]);
+  void explorerStore.runAnalysis(datasetStore.dataset);
+}
+const unmapped = computed(() => activeRole.value?.tscs.filter(t =>
+  (!t.parentSkillTitle || !t.proficiency) && [t.title, t.code, t.sector].join(' ').toLowerCase().includes(skillQuery.value.toLowerCase().trim())) ?? []);
+function roleRows() {
+  return requirements(filteredSkills.value, unmapped.value).map((row,i) => [i ? formatRoleLabel(activeRole.value!) : 'Role', ...row]);
 }
 </script>

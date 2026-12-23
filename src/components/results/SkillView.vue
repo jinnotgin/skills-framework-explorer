@@ -9,7 +9,6 @@
   </div>
 
   <div v-else-if="!results" class="empty-results">
-    <div class="empty-results-icon">💡</div>
     <h2>Skill view appears after analysis</h2>
     <p>Analyse one or more roles to browse the normalized skills across them.</p>
     <UiButton v-if="datasetStore.hasDataset" class="mt-4" variant="primary" @click="uiStore.setSidebarOpen(true)">
@@ -17,30 +16,15 @@
     </UiButton>
   </div>
 
-  <div v-else class="flex min-h-0 flex-1 flex-col gap-4">
-    <section class="page-panel px-5 py-4">
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div class="flex flex-col gap-2 text-sm text-[var(--text-secondary)] sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2">
-          <div class="text-lg font-semibold text-[var(--text-primary)]">Skill index</div>
-          <div class="hidden sm:block"><span class="font-semibold text-[var(--text-primary)]">{{ filteredSkills.length }}</span> shown</div>
-        </div>
-
-        <div class="flex w-full flex-col gap-3 lg:w-auto lg:min-w-[36rem] lg:flex-row lg:items-center lg:justify-end">
-          <div class="w-full lg:min-w-[18rem]">
-            <UiInput v-model="skillInput" placeholder="Search skills" />
-          </div>
-          <UiCopyButton
-            v-if="!uiStore.isMobile"
-            size="sm"
-            variant="secondary"
-            :disabled="!filteredSkills.length"
-            :text="copyPayload"
-            tooltip="Copy JSON"
-            success-tooltip="Copied JSON"
-          />
-        </div>
+  <div v-else class="flex min-h-0 flex-1 flex-col gap-2">
+    <div class="view-title">
+      <div><h2>Skill index</h2><p>{{ filteredSkills.length.toLocaleString() }} {{ filteredSkills.length === 1 ? 'variant' : 'variants' }} · {{ showAllSkills ? 'All roles' : explorerStore.selectedRoleKeys.length + ' selected roles' }}</p></div>
+      <div class="flex gap-2">
+        <ReportActions name="Skills" :enabled="!!filteredSkills.length" :rows="() => requirements(filteredSkills)" />
+        <UiCopyButton v-if="!uiStore.isMobile" size="sm" variant="secondary" :disabled="!filteredSkills.length" :text="copyPayload" tooltip="Copy JSON" success-tooltip="Copied JSON" />
       </div>
-    </section>
+    </div>
+    <div class="max-w-md"><UiInput v-model="skillInput" aria-label="Search skills" placeholder="Search skills, codes, knowledge or abilities" /></div>
 
     <section class="table-shell flex min-h-0 flex-1 flex-col">
       <div v-if="filteredSkills.length && uiStore.isMobile" class="divide-y divide-[var(--border-default)]">
@@ -98,6 +82,7 @@
             :style="rowStyle"
             class="skills-table-row"
             :class="{ active: explorerStore.detail.kind === 'skill-centric' && explorerStore.detail.skillKey === skill.skillKey }"
+            tabindex="0" @keydown.enter.self="explorerStore.openSkillCentricDetail(skill.skillKey, skill.title)"
             @click="explorerStore.openSkillCentricDetail(skill.skillKey, skill.title)"
           >
             <td>
@@ -137,6 +122,9 @@
 </template>
 
 <script setup lang="ts">
+import ReportActions from '../ui/ReportActions.vue';
+import { requirements } from '../../lib/skills-framework/report';
+import { matchesSkill } from '../../lib/skills-framework/workbench';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 import UiButton from '../ui/UiButton.vue';
@@ -166,10 +154,10 @@ const allSkills = computed(() =>
 const filteredSkills = computed(() => {
   const query = debouncedSkillQuery.value.trim().toLowerCase();
 
-  return allSkills.value.filter((skill) => !query || skill.title.toLowerCase().includes(query));
+  return allSkills.value.filter((skill) => matchesSkill(skill, query));
 });
 
-const copyPayload = computed(() => {
+const copyPayload = () => {
   if (!results.value || !filteredSkills.value.length) {
     return '';
   }
@@ -185,7 +173,7 @@ const copyPayload = computed(() => {
     null,
     2,
   );
-});
+};
 
 watch(
   skillInput,
@@ -210,8 +198,8 @@ watch(
 );
 
 watch(
-  showAllSkills,
-  (value) => {
+  () => [showAllSkills.value, datasetStore.importMode, datasetStore.generatedAt, datasetStore.dataset] as const,
+  ([value]) => {
     if (value) {
       void datasetStore.ensureGlobalSkillsLoaded();
     }

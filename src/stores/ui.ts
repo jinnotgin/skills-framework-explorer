@@ -12,7 +12,7 @@ interface UiState {
 export const useUiStore = defineStore('ui', {
   state: (): UiState => ({
     isMobile: false,
-    sidebarOpen: false,
+    sidebarOpen: true,
     dataModalOpen: false,
     detailOverlayOpen: false,
     fileSectionExpanded: false,
@@ -20,9 +20,10 @@ export const useUiStore = defineStore('ui', {
   }),
   actions: {
     setIsMobile(value: boolean) {
+      if (value !== this.isMobile) this.sidebarOpen = !value;
       this.isMobile = value;
       if (!value) {
-        this.sidebarOpen = false;
+
         this.detailOverlayOpen = false;
       }
     },

@@ -123,6 +123,7 @@ async function mountHarness(initialPath: string) {
     history: createMemoryHistory(),
     routes: [
       { name: 'roles', path: '/roles', component: SyncHarness },
+      { name: 'matrix', path: '/matrix', component: SyncHarness },
       { name: 'compare', path: '/compare', component: SyncHarness },
       { name: 'skills', path: '/skills', component: SyncHarness },
     ],
@@ -234,6 +235,17 @@ describe('useUrlSync', () => {
     expect(explorerStore.detail.skillTitle).toBe('Component Architecture');
     expect(explorerStore.detail.focusedRoleKey).toBe(roleKeys[0]);
 
+    wrapper.unmount();
+  });
+  it('restores matrix scope and search from a shared link', async () => {
+    const {wrapper} = await mountHarness('/matrix?roles=' + encodeURIComponent(roleKeys[0]) + '&q=design&coverage=Partial+coverage&order=desc');
+    useDatasetStore().setDataset(createNormalizedDataset(fixture),'upload');
+    await settle();
+    const store = useExplorerStore();
+    expect(store.selectedRoleKeys).toEqual([roleKeys[0]]);
+    expect(store.skillSearchQuery).toBe('design');
+    expect(store.matrix.scope).toBe('Partial coverage');
+    expect(store.matrix.reverse).toBe(true);
     wrapper.unmount();
   });
 });

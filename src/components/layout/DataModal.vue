@@ -1,6 +1,6 @@
 <template>
   <div v-if="uiStore.dataModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-scrim)] px-4 py-6" @click.self="uiStore.setDataModalOpen(false)">
-    <div class="w-full max-w-2xl rounded-[10px] border border-[var(--border-default)] bg-[var(--surface-default)] shadow-[var(--shadow-subtle)]">
+    <div class="max-h-full overflow-auto w-full max-w-2xl rounded-[10px] border border-[var(--border-default)] bg-[var(--surface-default)] shadow-[var(--shadow-subtle)]">
       <div class="flex items-start justify-between gap-4 border-b border-[var(--border-default)] px-5 py-4">
         <div>
           <div class="text-base font-semibold text-[var(--text-primary)]">Data files</div>
@@ -9,7 +9,7 @@
         <button
           class="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-default)] text-[var(--text-secondary)]"
           type="button"
-          @click="uiStore.setDataModalOpen(false)"
+          aria-label="Close data files" @click="uiStore.setDataModalOpen(false)"
         >
           <X class="h-4 w-4" />
         </button>
@@ -19,8 +19,9 @@
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-secondary)]">
           <div>
             <span class="font-medium text-[var(--text-primary)]">Source:</span>
-            {{ datasetModeLabel }}
+            {{ datasetModeLabel }} {{ datasetStore.generatedAt.slice(0,10) }}
           </div>
+          <button v-if="canExportUploadedJson" class="link" @click="restoreBundle">Use bundled data</button>
           <button
             v-if="canExportUploadedJson"
             class="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-default)] px-3 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"
@@ -39,11 +40,16 @@
           {{ datasetStore.preloadStatusMessage }}
         </div>
 
+        <div v-if="datasetStore.importMode === 'preloaded'" class="text-xs leading-5">
+          <a class="link" href="https://jobsandskills.swda.gov.sg/skills-frameworks" target="_blank" rel="noreferrer">Official workbooks ↗</a>
+          · <a class="link" :href="manifest" target="_blank" rel="noreferrer">Source files and checksums ↗</a>
+          <p>The date shows when this bundle was built. “Mapping only” identifies a title absent from the unique skills list.</p>
+        </div>
         <label
           class="block rounded-[8px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-4 py-6 text-center transition-colors"
           :class="datasetStore.isLoading ? 'cursor-wait opacity-80' : 'cursor-pointer hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]'"
           @dragover.prevent
-          @drop.prevent="handleDrop"
+          @drop.stop.prevent="handleDrop"
         >
           <LoaderCircle v-if="datasetStore.isLoading" class="mx-auto mb-2 h-5 w-5 animate-spin text-[var(--primary)]" />
           <Upload v-else class="mx-auto mb-2 h-5 w-5 text-[var(--primary)]" />
@@ -118,6 +124,12 @@ const fileStatuses = computed(() => [
 const canExportUploadedJson = computed(() => datasetStore.importMode === 'upload' && Boolean(datasetStore.dataset));
 const uploadProgressMessage = computed(() => datasetStore.uploadProgress.message || 'Processing uploaded workbooks.');
 
+const manifest = import.meta.env.BASE_URL + 'data/skills-framework-data.meta.json';
+async function restoreBundle() {
+  explorerStore.resetForDatasetChange();
+  uiStore.setDataModalOpen(false);
+  await datasetStore.preload();
+}
 async function processFiles(files: File[]) {
   if (!files.length || datasetStore.isLoading) {
     return;

@@ -30,7 +30,7 @@ export function useUrlSync() {
 
   const routeName = computed(() => {
     const value = route.name?.toString();
-    return value === 'roles' || value === 'compare' || value === 'skills' ? value : null;
+    return value === 'matrix' || value === 'roles' || value === 'compare' || value === 'skills' ? value : null;
   });
 
   function isSameSkillCentricDetail(skillKey: string, focusedRoleKey: string | null) {
@@ -58,6 +58,7 @@ export function useUrlSync() {
       if (explorerStore.roleSearchQuery) {
         query.q = explorerStore.roleSearchQuery;
       }
+      if (explorerStore.trackFilter) query.track = explorerStore.trackFilter;
       if (explorerStore.sectorFilter) {
         query.sector = explorerStore.sectorFilter;
       }
@@ -79,6 +80,12 @@ export function useUrlSync() {
       if (explorerStore.compareShowDescriptions) {
         query.details = '1';
       }
+    }
+
+    if (routeName.value === 'matrix') {
+      if (explorerStore.skillSearchQuery) query.q = explorerStore.skillSearchQuery;
+      if (explorerStore.matrix.scope !== 'All variants') query.coverage = explorerStore.matrix.scope;
+      if (explorerStore.matrix.reverse) query.order = 'desc';
     }
 
     if (routeName.value === 'skills') {
@@ -146,11 +153,20 @@ export function useUrlSync() {
         if (incomingRouteName === 'roles') {
           explorerStore.setRoleSearchQuery(incomingQuery.q);
         }
-        if (incomingRouteName === 'skills') {
+        if (incomingRouteName === 'skills' || incomingRouteName === 'matrix') {
           explorerStore.setSkillSearchQuery(incomingQuery.q);
         }
       }
 
+      if (incomingRouteName === 'matrix') {
+        if (incomingQuery.coverage === 'All available roles' || incomingQuery.coverage === 'Partial coverage') {
+          explorerStore.matrix.scope = incomingQuery.coverage;
+        }
+        if (incomingQuery.order === 'desc') explorerStore.matrix.reverse = true;
+      }
+      if (incomingRouteName === 'roles' && typeof incomingQuery.track === 'string') {
+        explorerStore.trackFilter = incomingQuery.track;
+      }
       if (typeof incomingQuery.sector === 'string' && incomingRouteName === 'roles') {
         explorerStore.setSectorFilter(incomingQuery.sector);
       }
@@ -231,6 +247,9 @@ export function useUrlSync() {
       ...(explorerStore.analysisResults?.roleKeys ?? []),
       explorerStore.roleSearchQuery,
       explorerStore.sectorFilter,
+      explorerStore.trackFilter,
+      explorerStore.matrix.scope,
+      explorerStore.matrix.reverse,
       explorerStore.skillSearchQuery,
       explorerStore.activeRoleKey,
       explorerStore.compareSelection.role1,

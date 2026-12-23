@@ -1,3 +1,4 @@
+import { markRaw } from 'vue';
 import { defineStore } from 'pinia';
 
 import { buildAnalysis, buildAnalysisFromRoleAnalyses } from '../lib/skills-framework/analysis';
@@ -11,6 +12,8 @@ interface ExplorerState {
   analysisResults: AnalysisResults | null;
   isAnalysisLoading: boolean;
   roleSearchQuery: string;
+  matrix: { width: number; compact: boolean; reverse: boolean; scope: string };
+  trackFilter: string;
   sectorFilter: string;
   skillSearchQuery: string;
   compareFilter: CompareFilter;
@@ -44,6 +47,8 @@ export const useExplorerStore = defineStore('explorer', {
     analysisResults: null,
     isAnalysisLoading: false,
     roleSearchQuery: '',
+    matrix: { width: 150, compact: true, reverse: false, scope: 'All variants' },
+    trackFilter: '',
     sectorFilter: '',
     skillSearchQuery: '',
     compareFilter: 'all',
@@ -62,6 +67,12 @@ export const useExplorerStore = defineStore('explorer', {
   },
   actions: {
     resetForDatasetChange() {
+      this.roleSearchQuery = '';
+      this.skillSearchQuery = '';
+      this.sectorFilter = '';
+      this.trackFilter = '';
+      this.compareFilter = 'all';
+      this.matrix.scope = 'All variants';
       this.selectedRoleKeys = [];
       this.analyzedRoleKeys = [];
       this.activeRoleKey = null;
@@ -126,7 +137,7 @@ export const useExplorerStore = defineStore('explorer', {
           return;
         }
 
-        this.analysisResults = nextResults;
+        this.analysisResults = nextResults ? markRaw(nextResults) : null;
         this.ensureActiveRole();
         this.ensureCompareSelection();
         this.closeDetail();
