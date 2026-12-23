@@ -18,7 +18,7 @@ import type {
 } from './types';
 
 export const PRELOADED_DB_NAME = 'sfe_data';
-export const PRELOADED_SCHEMA_VERSION = 4;
+export const PRELOADED_SCHEMA_VERSION = 5;
 export const PRELOADED_STORE_PREFIX = 'sfe';
 
 const APP_NAME = 'skills-framework-explorer';

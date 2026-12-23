@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { createNormalizedDataset } from '../../src/lib/skills-framework/parser';
-import { buildAnalysis, buildAnalysisFromRoleAnalyses } from '../../src/lib/skills-framework/analysis';
+import { buildAnalysis, buildAnalysisFromRoleAnalyses, buildCompareRows } from '../../src/lib/skills-framework/analysis';
 import type { DatasetRawData } from '../../src/lib/skills-framework/types';
 
 it('preserves assignment counts and distinct parent links in the shipped archive and cached analysis', async () => {
@@ -32,6 +32,12 @@ it('preserves assignment counts and distinct parent links in the shipped archive
     }
   }
   expect(actual).toBe(expected);
+  const designPair = buildCompareRows(results, 'Design|||Business|||Product Manager', 'Design|||Business|||Design Facilitator');
+  const collaboration = designPair.filter((row) => row.title === 'Collaboration');
+  expect(collaboration).toHaveLength(1);
+  expect(collaboration[0].subtitle).toContain('2 CCS codes');
+  expect(collaboration[0].skill1?.proficiencyLevels).toEqual(['Intermediate']);
+  expect(collaboration[0].skill2?.proficiencyLevels).toEqual(['Advanced']);
   const keys = results.roleKeys.slice(0, 10);
   const cached = buildAnalysisFromRoleAnalyses(keys.map((roleKey) => ({ roleKey, ...results.roles[roleKey] })))!;
   const direct = buildAnalysis(data, keys)!;

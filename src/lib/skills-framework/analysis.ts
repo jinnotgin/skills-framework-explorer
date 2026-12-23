@@ -194,7 +194,12 @@ function buildSkillSubtitle(tscs: SkillTsc[], combinedFamilies: string[]): strin
         ? sectors.join(', ')
         : `${sectors.slice(0, 2).join(', ')} +${sectors.length - 2} more`;
   const familyLabel = combinedFamilies.length > 1 ? `${combinedFamilies.length} families` : '';
-  const codeLabel = codes.length === 0 ? '' : codes.length === 1 ? codes[0] : `${codes.length} TSCs`;
+  const codeType = tscs.every((t) => t.type.toLowerCase() === 'ccs')
+    ? 'CCS codes'
+    : tscs.every((t) => t.type.toLowerCase() === 'tsc')
+      ? 'TSCs'
+      : 'codes';
+  const codeLabel = codes.length === 0 ? '' : codes.length === 1 ? codes[0] : `${codes.length} ${codeType}`;
   const parts = [sectorLabel, familyLabel, codeLabel, tscs.some((t) => t.mappingOnly) ? 'Mapping only' : ''].filter(Boolean);
 
   return parts.join(' · ');
@@ -211,6 +216,16 @@ function makeSkillKey(title: string, fingerprint: string): string {
 }
 
 function deriveTscFamilyKey(code: string, proficiencyLevel: string): string | null {
+  // Named tiers use either a single CCS letter or a three-letter code segment.
+  // Keep the competency number and revision, and verify the tier before grouping.
+  const tier = { Basic: 'BAS', Intermediate: 'INT', Advanced: 'ADV' }[safeStr(proficiencyLevel)];
+  if (tier) {
+    const ccs = code.match(/^(CCS-[A-Z]+-)([BIA])(\d{3}-[\d.]+)$/);
+    if (ccs && ccs[2] === tier[0]) return ccs[1] + '*' + ccs[3];
+    const named = code.match(/^([A-Z]+-)(BAS|INT|ADV)(-\d{4}-[\d.]+)$/);
+    if (named && named[2] === tier) return named[1] + '*' + named[3];
+    return null;
+  }
   const match = safeStr(code).match(/^([A-Z]+-[A-Z]+-)(\d)(\d{3}.*)$/);
   if (!match || safeStr(proficiencyLevel) !== match[2]) {
     return null;
@@ -685,6 +700,11 @@ export function buildSkillsIndex(dataset: NormalizedDataset | null, roleKeys?: R
   return buildAnalysis(dataset, effectiveRoleKeys);
 }
 
+export function comparisonSubtitle(left: UniqueSkillAnalysis | null, right: UniqueSkillAnalysis | null) {
+  if (!left || !right) return left?.subtitle ?? right?.subtitle ?? '';
+  return buildSkillSubtitle([...left.tscs, ...right.tscs], [...new Set([...left.combinedFamilies, ...right.combinedFamilies])]);
+}
+
 export function buildCompareRows(
   results: AnalysisResults | null,
   role1Key: RoleKey | null,
@@ -716,7 +736,7 @@ export function buildCompareRows(
     return {
       skillKey,
       title: display.title,
-      subtitle: display.subtitle,
+      subtitle: comparisonSubtitle(skill1, skill2),
       skill1,
       skill2,
       prof1: skill1
