@@ -50,6 +50,7 @@ const props = withDefaults(
   },
 );
 
+const emit = defineEmits<{ viewport: [width: number] }>();
 const container = ref<HTMLElement | null>(null);
 const scrollTop = ref(0);
 const viewportHeight = ref(0);
@@ -60,7 +61,7 @@ const containerClass = computed(() => (props.contained ? 'overflow-auto' : 'over
 
 const visibleCount = computed(() => {
   if (viewportHeight.value <= 0) {
-    return props.items.length;
+    return props.contained ? 24 : props.items.length;
   }
 
   return Math.ceil(viewportHeight.value / props.itemHeight);
@@ -118,6 +119,19 @@ onBeforeUnmount(() => {
   }
 });
 
+function reveal(index: number, focus = false) {
+  const element = container.value;
+  if (!element || index < 0 || index >= props.items.length) return;
+  const header = element.querySelector('thead')?.offsetHeight ?? 0;
+  const top = index * props.itemHeight;
+  const bottom = top + props.itemHeight + header;
+  if (top < element.scrollTop) element.scrollTop = top;
+  else if (bottom > element.scrollTop + element.clientHeight) element.scrollTop = bottom - element.clientHeight;
+  scrollTop.value = element.scrollTop;
+  if (focus) void nextTick(() => element.querySelector<HTMLElement>(`[data-index="${index}"]`)?.focus({ preventScroll: true }));
+}
+defineExpose({ reveal });
+
 function onScroll(event: Event) {
   const element = event.target as HTMLElement;
 
@@ -138,6 +152,7 @@ function syncViewport() {
   }
 
   viewportHeight.value = container.value?.clientHeight ?? 0;
+  if (container.value?.clientWidth) emit('viewport', container.value.clientWidth);
 }
 
 function spacerStyle(height: number) {

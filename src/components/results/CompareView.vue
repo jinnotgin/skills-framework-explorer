@@ -74,6 +74,13 @@
           </select>
           <ChevronDown :size="14" />
         </label>
+        <input
+          v-model="query"
+          type="search"
+          class="field compare-search"
+          placeholder="Skill, code or content"
+          aria-label="Search comparison"
+        />
         <span aria-live="polite">{{ filteredRows.length }} of {{ compareRows.length }} shown</span>
         <button
           class="icon-btn details-toggle"
@@ -153,8 +160,8 @@
 <script setup lang="ts">
 import ReportActions from '../ui/ReportActions.vue';
 import { requirements } from '../../lib/skills-framework/report';
-import { incomplete, matchesComparison } from '../../lib/skills-framework/workbench';
-import { computed, watch } from 'vue';
+import { incomplete, matchesComparison, matchesSkill } from '../../lib/skills-framework/workbench';
+import { computed, ref, watch } from 'vue';
 import LevelMark from '../ui/LevelMark.vue';
 import type { CompareFilter } from '../../lib/skills-framework/types';
 import { ChevronDown, FileText, ArrowLeftRight, ListFilter } from 'lucide-vue-next';
@@ -222,7 +229,19 @@ const unavailable = computed(() =>
     })
     .join(', '),
 );
-const filteredRows = computed(() => compareRows.value.filter((row) => matchesComparison(row, explorerStore.compareFilter)));
+const query = ref('');
+const filteredRows = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  return compareRows.value.filter(
+    (row) =>
+      matchesComparison(row, explorerStore.compareFilter) &&
+      (!q || (row.skill1 && matchesSkill(row.skill1, q)) || (row.skill2 && matchesSkill(row.skill2, q))),
+  );
+});
+watch(filteredRows, (rows) => {
+  if (explorerStore.detail.kind === 'compare-skill' && !rows.some((r) => r.skillKey === explorerStore.detail.skillKey))
+    explorerStore.closeDetail();
+});
 function comparisonRows() {
   return [
     ['Skill', 'Variant', role1Label.value, role2Label.value],
@@ -330,6 +349,10 @@ function openCompareDetail(skillKey: string, skillTitle: string) {
   padding: 8px 12px;
   border-top: 1px solid var(--border-default);
   color: var(--text-muted);
+}
+.compare-search {
+  flex: 1 1 150px;
+  max-width: 340px;
 }
 .filter-choice {
   display: flex;

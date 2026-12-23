@@ -4,7 +4,8 @@ interface UiState {
   isMobile: boolean;
   sidebarOpen: boolean;
   dataModalOpen: boolean;
-  detailOverlayOpen: boolean;
+  readerExpanded: boolean;
+  skillOrder: string[];
   fileSectionExpanded: boolean;
   dragActive: boolean;
 }
@@ -14,7 +15,8 @@ export const useUiStore = defineStore('ui', {
     isMobile: false,
     sidebarOpen: true,
     dataModalOpen: false,
-    detailOverlayOpen: false,
+    readerExpanded: false,
+    skillOrder: [],
     fileSectionExpanded: false,
     dragActive: false,
   }),
@@ -22,10 +24,7 @@ export const useUiStore = defineStore('ui', {
     setIsMobile(value: boolean) {
       if (value !== this.isMobile) this.sidebarOpen = !value;
       this.isMobile = value;
-      if (!value) {
-
-        this.detailOverlayOpen = false;
-      }
+      if (value) this.readerExpanded = false;
     },
     setSidebarOpen(value: boolean) {
       this.sidebarOpen = value;
@@ -33,8 +32,8 @@ export const useUiStore = defineStore('ui', {
     setDataModalOpen(value: boolean) {
       this.dataModalOpen = value;
     },
-    setDetailOverlayOpen(value: boolean) {
-      this.detailOverlayOpen = value;
+    setReaderExpanded(value: boolean) {
+      this.readerExpanded = value;
     },
     setFileSectionExpanded(value: boolean) {
       this.fileSectionExpanded = value;

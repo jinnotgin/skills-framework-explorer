@@ -250,10 +250,11 @@ async function restore(w: Workspace) {
 function shortcut(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     if (ui.dataModalOpen) ui.setDataModalOpen(false);
+    else if (ui.readerExpanded) ui.setReaderExpanded(false);
     else if (store.detail.open) store.closeDetail();
     else if (ui.isMobile) ui.setSidebarOpen(false);
   }
-  if (e.key !== '/' || ui.dataModalOpen || (e.target as HTMLElement).closest('input,select,textarea,[contenteditable]')) return;
+  if (e.key !== '/' || ui.readerExpanded || ui.dataModalOpen || (e.target as HTMLElement).closest('input,select,textarea,[contenteditable]')) return;
   e.preventDefault();
   ui.setSidebarOpen(true);
   void nextTick(() => search.value?.focus());

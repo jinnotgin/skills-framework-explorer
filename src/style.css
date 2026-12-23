@@ -139,78 +139,6 @@ select {
     @apply border-[var(--primary)] bg-[var(--primary-soft)];
   }
 
-  .detail-shell {
-    @apply fixed inset-y-0 right-0 z-40 flex w-[min(100vw,25rem)] translate-x-full flex-col border-l border-[var(--border-default)] bg-[var(--surface-default)] transition-transform lg:relative lg:inset-auto lg:z-auto lg:h-full lg:w-0 lg:shrink-0 lg:translate-x-4 lg:overflow-hidden lg:rounded-[4px] lg:border lg:border-transparent lg:opacity-0 lg:shadow-none lg:pointer-events-none lg:transition-[width,opacity,transform,border-color,box-shadow];
-  }
-
-  .detail-shell.open {
-    @apply translate-x-0 lg:w-[25rem] lg:translate-x-0 lg:border-[var(--border-default)] lg:opacity-100 lg:shadow-[var(--shadow-subtle)] lg:pointer-events-auto;
-  }
-
-  .detail-section {
-    @apply mb-6;
-  }
-
-  .detail-section h3 {
-    @apply mb-2 text-sm font-semibold text-[var(--text-primary)];
-  }
-
-  .detail-section p {
-    @apply text-sm leading-6 text-[var(--text-secondary)];
-  }
-
-  .detail-card {
-    @apply mb-3 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-default)] px-4 py-4 shadow-[var(--shadow-subtle)];
-  }
-
-  .detail-card-header {
-    @apply flex items-center gap-3;
-  }
-
-  .detail-blurb {
-    @apply mt-3 rounded-[4px] bg-[var(--surface-muted)] px-3 py-3 text-sm leading-6 text-[var(--text-secondary)];
-  }
-
-  .detail-list-block {
-    @apply mt-4;
-  }
-
-  .detail-list-block.knowledge {
-    @apply px-0 py-0;
-  }
-
-  .detail-list-block.ability {
-    @apply px-0 py-0;
-  }
-
-  .detail-list-heading {
-    @apply mb-2 text-xs font-medium text-[var(--text-muted)];
-  }
-
-  .detail-list-heading.knowledge {
-    @apply text-[var(--text-secondary)];
-  }
-
-  .detail-list-heading.ability {
-    @apply text-[var(--text-secondary)];
-  }
-
-  .detail-list {
-    @apply space-y-2;
-  }
-
-  .detail-list li {
-    @apply rounded-[4px] bg-[var(--surface-muted)] px-3 py-3 text-sm leading-6 text-[var(--text-secondary)];
-  }
-
-  .detail-list-block.knowledge .detail-list li {
-    @apply border border-[var(--border-default)] bg-[var(--surface-default)];
-  }
-
-  .detail-list-block.ability .detail-list li {
-    @apply border border-[var(--border-default)] bg-[var(--surface-default)] text-[var(--text-secondary)];
-  }
-
   .table-shell {
     @apply overflow-hidden rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-default)] shadow-[var(--shadow-subtle)];
   }
@@ -293,44 +221,7 @@ select {
     @apply bg-[var(--primary-soft)];
   }
 
-  .skills-table {
-    table-layout: fixed;
-  }
 
-  .skills-table .skills-table-skill-column {
-    width: 18rem;
-  }
-
-  .skills-table .skills-table-levels-column {
-    width: 128px;
-  }
-
-  .skills-table th:nth-child(3),
-  .skills-table td:nth-child(3) {
-    padding-left: 0.5rem;
-    padding-right: 1rem;
-  }
-
-  .skills-table-roles {
-    @apply flex max-h-16 flex-wrap content-start gap-2 overflow-hidden;
-  }
-
-  .skills-table-levels {
-    @apply grid justify-start gap-1;
-    grid-template-columns: repeat(3, 32px);
-  }
-
-  .skills-table .level-badge {
-    width: 32px;
-    min-width: 32px;
-    height: 32px;
-    padding: 0;
-  }
-
-  .skills-table-row {
-    content-visibility: auto;
-    contain-intrinsic-size: 92px;
-  }
 }
 
 .workspace-surface {
@@ -413,9 +304,7 @@ input {
   outline: 2px solid #168887 !important;
   outline-offset: -2px;
 }
-.detail-shell.open {
-  border-radius: 0;
-}
+
 .dense-table,
 .compare-table {
   font-size: 13px;
@@ -495,7 +384,6 @@ input {
   overflow-x: auto;
 }
 .role-skills-table,
-.skills-table,
 .compare-table {
   min-width: 610px;
 }
@@ -508,9 +396,7 @@ input {
     min-width: 220px;
     max-width: 38vw;
   }
-  .detail-shell.open {
-    width: clamp(320px, 29vw, 470px);
-  }
+
 }
 @media (max-width: 1023px) {
   .catalog {

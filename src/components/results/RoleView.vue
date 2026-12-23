@@ -6,17 +6,41 @@
 
   <section v-else-if="!results && datasetStore.hasDataset" class="flex min-h-0 flex-1 flex-col">
     <div class="view-title">
-      <div><h2>Role directory</h2><p>{{ directory.length.toLocaleString() }} roles across {{ new Set(directory.map(r => r.sector)).size }} sectors</p></div>
-      <input v-if="!uiStore.sidebarOpen" class="field max-w-xs" type="search" aria-label="Search directory" placeholder="Search roles" v-model="explorerStore.roleSearchQuery" />
+      <div>
+        <h2>Role directory</h2>
+        <p>{{ directory.length.toLocaleString() }} roles across {{ new Set(directory.map((r) => r.sector)).size }} sectors</p>
+      </div>
+      <input
+        v-if="!uiStore.sidebarOpen"
+        class="field max-w-xs"
+        type="search"
+        aria-label="Search directory"
+        placeholder="Search roles"
+        v-model="explorerStore.roleSearchQuery"
+      />
     </div>
     <div class="page-panel overflow-auto">
       <table class="dense-table directory">
-        <thead><tr><th>Job role</th><th>Sector</th><th>Track</th></tr></thead>
-        <tbody><tr v-for="r in directory.slice(0, shown)" :key="r.key" @click="inspect(r.key)">
-          <td><button class="link text-left">{{ r.role }}</button></td><td><span class="sector-tag" :data-color="datasetStore.sectors.indexOf(r.sector) % 5">{{ r.sector }}</span></td><td>{{ r.track }}</td>
-        </tr></tbody>
+        <thead>
+          <tr>
+            <th>Job role</th>
+            <th>Sector</th>
+            <th>Track</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in directory.slice(0, shown)" :key="r.key" @click="inspect(r.key)">
+            <td>
+              <button class="link text-left">{{ r.role }}</button>
+            </td>
+            <td>
+              <span class="sector-tag" :data-color="datasetStore.sectors.indexOf(r.sector) % 5">{{ r.sector }}</span>
+            </td>
+            <td>{{ r.track }}</td>
+          </tr>
+        </tbody>
       </table>
-      <button v-if="directory.length > shown" class="link p-3" @click="shown+=100">Show more roles</button>
+      <button v-if="directory.length > shown" class="link p-3" @click="shown += 100">Show more roles</button>
       <p v-if="!directory.length" class="p-3">No roles match the current filters.</p>
     </div>
   </section>
@@ -29,76 +53,36 @@
 
   <div v-else class="space-y-2">
     <div class="view-title">
-      <div><h2>{{ activeRole.role }}</h2><p>{{ activeRole.sector }} · {{ activeRole.track }}</p></div>
+      <div>
+        <h2>{{ activeRole.role }}</h2>
+        <p>{{ activeRole.sector }} · {{ activeRole.track }} · {{ activeRole.tscs.length }} requirements</p>
+      </div>
       <ReportActions name="Role" :enabled="!!(filteredSkills.length || unmapped.length)" :rows="roleRows" />
     </div>
-    <section class="page-panel overflow-hidden">
-      <div class="border-b border-[var(--border-default)] px-4 py-3">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div class="min-w-0 flex-1">
-            <UiSelect aria-label="Active role" v-model="rolePickerValue">
-              <option v-for="role in analyzedRoleOptions" :key="role.key" :value="role.key">{{ role.label }}</option>
-            </UiSelect>
-          </div>
-          <span class="text-xs">{{ activeRole.tscs.length }} requirements</span>
-        </div>
+    <section class="page-panel role-profile">
+      <div v-if="analyzedRoleOptions.length > 1" class="p-2 border-b">
+        <UiSelect aria-label="Active role" v-model="rolePickerValue">
+          <option v-for="role in analyzedRoleOptions" :key="role.key" :value="role.key">{{ role.label }}</option>
+        </UiSelect>
       </div>
-
-      <div class="grid gap-4 px-4 py-4">
-        <section class="grid gap-4 lg:grid-cols-2">
-          <section>
-            <h3 class="text-sm font-semibold text-[var(--text-primary)]">Role description</h3>
-            <p class="mt-2 text-sm leading-6 text-[var(--text-secondary)]" :style="descriptionExpanded ? undefined : clampStyle">
-              {{ activeRole.description || 'No role description available.' }}
-            </p>
-            <button
-              v-if="shouldClamp(activeRole.description)"
-              class="mt-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-              type="button"
-              @click="descriptionExpanded = !descriptionExpanded"
-            >
-              {{ descriptionExpanded ? 'Show less' : 'Read more' }}
-            </button>
+      <div :key="activeRoleKey" class="profile-sections">
+        <details>
+          <summary>Role overview</summary>
+          <p>{{ activeRole.description || 'No role description available.' }}</p>
+          <template v-if="activeRole.performance && activeRole.performance !== 'None'">
+            <h3>Performance expectations</h3>
+            <p>{{ activeRole.performance }}</p>
+          </template>
+        </details>
+        <details v-if="activeRole.cwf.length">
+          <summary>Work functions ({{ activeRole.cwf.length }})</summary>
+          <section v-for="cwf in activeRole.cwf" :key="cwf.title">
+            <h3>{{ cwf.title }}</h3>
+            <ul class="list-disc pl-4">
+              <li v-for="task in cwf.tasks" :key="task">{{ task }}</li>
+            </ul>
           </section>
-          <section>
-            <h3 class="text-sm font-semibold text-[var(--text-primary)]">Performance expectations</h3>
-            <p class="mt-2 text-sm leading-6 text-[var(--text-secondary)]" :style="performanceExpanded ? undefined : clampStyle">
-              {{ activeRole.performance || 'No performance expectations available.' }}
-            </p>
-            <button
-              v-if="shouldClamp(activeRole.performance)"
-              class="mt-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-              type="button"
-              @click="performanceExpanded = !performanceExpanded"
-            >
-              {{ performanceExpanded ? 'Show less' : 'Read more' }}
-            </button>
-          </section>
-        </section>
-
-        <section v-if="activeRole.cwf.length" class="rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-muted)] px-4 py-4">
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <h3 class="text-sm font-semibold text-[var(--text-primary)]">Critical work functions</h3>
-
-            </div>
-            <UiButton size="sm" variant="ghost" @click="cwfOpen = !cwfOpen">
-              {{ cwfOpen ? 'Hide' : 'Show' }}
-            </UiButton>
-          </div>
-
-          <div v-show="cwfOpen" class="mt-3 space-y-3">
-            <div v-for="cwf in activeRole.cwf" :key="cwf.title" class="rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-default)] px-3 py-3">
-              <div class="text-sm font-semibold text-[var(--text-primary)]">{{ cwf.title }}</div>
-              <ul class="mt-2 space-y-1.5 text-sm text-[var(--text-secondary)]">
-                <li v-for="task in cwf.tasks" :key="task" class="flex gap-2">
-                  <span class="mt-[0.45rem] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--text-muted)]"></span>
-                  <span>{{ task }}</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
+        </details>
       </div>
     </section>
 
@@ -106,7 +90,10 @@
       <div class="border-b border-[var(--border-default)] px-4 py-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-semibold text-[var(--text-primary)]">Skill variants ({{ filteredSkills.length }}{{ filteredSkills.length === activeRole.uniqueSkills.length ? '' : ' of ' + activeRole.uniqueSkills.length }})</h3>
+            <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+              Skill variants ({{ filteredSkills.length
+              }}{{ filteredSkills.length === activeRole.uniqueSkills.length ? '' : ' of ' + activeRole.uniqueSkills.length }})
+            </h3>
           </div>
 
           <div class="min-w-36 max-w-xs flex-1">
@@ -115,10 +102,14 @@
         </div>
       </div>
 
-      <p v-if="!activeRole.tscs.length" role="status" class="bg-amber-50 p-3">Data unavailable. No requirements were published for this role.</p>
+      <p v-if="!activeRole.tscs.length" role="status" class="bg-amber-50 p-3">
+        Data unavailable. No requirements were published for this role.
+      </p>
       <details v-else-if="incomplete(activeRole)" class="bg-amber-50 p-3">
         <summary class="cursor-pointer">Incomplete mapping · {{ unmapped.length }} unmatched requirements in this filter</summary>
-        <ul><li v-for="t in unmapped" :key="t.code+t.proficiency">{{ t.title }} · {{ t.code }} · {{ t.proficiency }}</li></ul>
+        <ul>
+          <li v-for="t in unmapped" :key="t.code + t.proficiency">{{ t.title }} · {{ t.code }} · {{ t.proficiency }}</li>
+        </ul>
       </details>
       <UiVirtualTable
         v-if="filteredSkills.length"
@@ -149,7 +140,8 @@
           <tr
             :style="rowStyle"
             :class="{ active: isActiveSkill(skill.skillKey, activeRoleKey) }"
-            tabindex="0" @keydown.enter.self="openDetail(skill.skillKey, skill.title, activeRoleKey)"
+            tabindex="0"
+            @keydown.enter.self="openDetail(skill.skillKey, skill.title, activeRoleKey)"
             @click="openDetail(skill.skillKey, skill.title, activeRoleKey)"
           >
             <td>
@@ -187,7 +179,10 @@
         </template>
       </UiVirtualTable>
 
-      <div v-if="!filteredSkills.length && !incomplete(activeRole)" class="border-t border-[var(--border-default)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]">
+      <div
+        v-if="!filteredSkills.length && !incomplete(activeRole)"
+        class="border-t border-[var(--border-default)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]"
+      >
         No skills match this filter.
       </div>
     </section>
@@ -202,7 +197,6 @@ import { matchesSkill, incomplete } from '../../lib/skills-framework/workbench';
 import { computed, ref, watch } from 'vue';
 import { Info } from 'lucide-vue-next';
 
-import UiButton from '../ui/UiButton.vue';
 import UiInput from '../ui/UiInput.vue';
 import UiSelect from '../ui/UiSelect.vue';
 import UiTooltip from '../ui/UiTooltip.vue';
@@ -218,9 +212,6 @@ const explorerStore = useExplorerStore();
 const uiStore = useUiStore();
 
 const skillQuery = ref('');
-const cwfOpen = ref(false);
-const descriptionExpanded = ref(false);
-const performanceExpanded = ref(false);
 
 const results = computed(() => explorerStore.analysisResults);
 const activeRoleKey = computed(() => explorerStore.activeRoleKey ?? '');
@@ -243,13 +234,6 @@ const analyzedRoleOptions = computed(() =>
     })) ?? []
   ).sort((left, right) => left.label.localeCompare(right.label)),
 );
-const clampStyle = {
-  display: '-webkit-box',
-  overflow: 'hidden',
-  WebkitBoxOrient: 'vertical' as const,
-  WebkitLineClamp: '3',
-};
-
 const filteredSkills = computed(() => {
   const role = activeRole.value;
   const query = skillQuery.value.trim().toLowerCase();
@@ -265,9 +249,6 @@ watch(
   () => {
     if (explorerStore.detail.kind === 'role-skill') explorerStore.closeDetail();
     skillQuery.value = '';
-    cwfOpen.value = false;
-    descriptionExpanded.value = false;
-    performanceExpanded.value = false;
   },
 );
 
@@ -276,11 +257,11 @@ function openDetail(skillKey: string, skillTitle: string, roleKey: string) {
 }
 
 function isActiveSkill(skillKey: string, roleKey: string) {
-  return explorerStore.detail.kind === 'role-skill' && explorerStore.detail.skillKey === skillKey && explorerStore.detail.roleKey === roleKey;
-}
-
-function shouldClamp(value: string | null | undefined) {
-  return Boolean(value && value.trim().length > 180);
+  return (
+    explorerStore.detail.kind === 'role-skill' &&
+    explorerStore.detail.skillKey === skillKey &&
+    explorerStore.detail.roleKey === roleKey
+  );
 }
 
 function primaryTscCcsType(skill: UniqueSkillAnalysis) {
@@ -295,17 +276,60 @@ function isGenericSkill(skill: UniqueSkillAnalysis) {
   return isGenericSkillType(primaryTscCcsType(skill));
 }
 const shown = ref(100);
-const directory = computed(() => datasetStore.roles.filter(r =>
-  (!explorerStore.sectorFilter || explorerStore.sectorFilter === r.sector) &&
-  (!explorerStore.trackFilter || explorerStore.trackFilter === r.track) &&
-  [r.role,r.sector,r.track].join(' ').toLowerCase().includes(explorerStore.roleSearchQuery.trim().toLowerCase())));
+const directory = computed(() =>
+  datasetStore.roles.filter(
+    (r) =>
+      (!explorerStore.sectorFilter || explorerStore.sectorFilter === r.sector) &&
+      (!explorerStore.trackFilter || explorerStore.trackFilter === r.track) &&
+      [r.role, r.sector, r.track].join(' ').toLowerCase().includes(explorerStore.roleSearchQuery.trim().toLowerCase()),
+  ),
+);
 function inspect(key: string) {
   explorerStore.setSelection([key]);
   void explorerStore.runAnalysis(datasetStore.dataset);
 }
-const unmapped = computed(() => activeRole.value?.tscs.filter(t =>
-  (!t.parentSkillTitle || !t.proficiency) && [t.title, t.code, t.sector].join(' ').toLowerCase().includes(skillQuery.value.toLowerCase().trim())) ?? []);
+const unmapped = computed(
+  () =>
+    activeRole.value?.tscs.filter(
+      (t) =>
+        (!t.parentSkillTitle || !t.proficiency) &&
+        [t.title, t.code, t.sector].join(' ').toLowerCase().includes(skillQuery.value.toLowerCase().trim()),
+    ) ?? [],
+);
 function roleRows() {
-  return requirements(filteredSkills.value, unmapped.value).map((row,i) => [i ? formatRoleLabel(activeRole.value!) : 'Role', ...row]);
+  return requirements(filteredSkills.value, unmapped.value).map((row, i) => [
+    i ? formatRoleLabel(activeRole.value!) : 'Role',
+    ...row,
+  ]);
 }
 </script>
+
+<style scoped>
+.profile-sections {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0 14px;
+  gap: 0 20px;
+}
+details[open] {
+  flex-basis: 100%;
+  padding-bottom: 14px;
+}
+summary {
+  cursor: pointer;
+  padding: 11px 0;
+  color: var(--primary-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+h3 {
+  margin: 12px 0 4px;
+  font-weight: 600;
+}
+p,
+li {
+  color: var(--text-secondary);
+  line-height: 1.65;
+  max-width: 100ch;
+}
+</style>

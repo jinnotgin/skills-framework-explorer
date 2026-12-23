@@ -20,9 +20,9 @@
 
     <AppHeader @open-data-modal="uiStore.setDataModalOpen(true)" />
 
-    <main class="flex min-h-0 flex-1 pb-20 lg:overflow-hidden lg:pb-0">
-      <AppSidebar />
-      <section class="flex min-h-0 min-w-0 flex-1 flex-col">
+    <main class="relative flex min-h-0 flex-1 pb-20 lg:overflow-hidden lg:pb-0">
+      <AppSidebar :inert="uiStore.readerExpanded" />
+      <section :inert="uiStore.readerExpanded || (uiStore.isMobile && explorerStore.detail.open)" class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div v-if="datasetStore.isPreloading" class="workspace-surface">
           <div class="empty-results">
             <div
@@ -60,7 +60,7 @@
           <div>© {{ copyrightYearLabel }}</div>
         </div>
         <div v-if="explorerStore.analysisResults" class="flex gap-4">
-          <span>{{ explorerStore.analysisResults.totalRoles }} roles</span>
+          <span>{{ explorerStore.analysisResults.totalRoles }} {{ explorerStore.analysisResults.totalRoles === 1 ? 'role' : 'roles' }}</span>
           <span>{{ new Set(Object.values(explorerStore.analysisResults.uniqueSkills).map(s => s.title)).size }} parent titles</span>
           <span>{{ explorerStore.analysisResults.totalUniqueSkills }} variants</span>
           <span>{{ explorerStore.analysisResults.totalTscs }} requirements</span>
