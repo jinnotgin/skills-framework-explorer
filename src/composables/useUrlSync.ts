@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router';
 
 import { useDatasetStore } from '../stores/dataset';
 import { useExplorerStore } from '../stores/explorer';
+import { useReaderResults } from './useReaderResults';
 
 function readStringArray(value: unknown): string[] {
   if (Array.isArray(value)) {
@@ -20,11 +21,17 @@ function uniqueValidRoleKeys(roleKeys: Array<string | null>, roleLookup: Record<
   return Array.from(new Set(roleKeys.filter((key): key is string => Boolean(key && roleLookup[key]))));
 }
 
+// One value stays a plain string, so links shared before multi-select still match.
+function oneOrMany(values: string[]) {
+  return values.length === 1 ? values[0] : values;
+}
+
 export function useUrlSync() {
   const router = useRouter();
   const route = useRoute();
   const datasetStore = useDatasetStore();
   const explorerStore = useExplorerStore();
+  const readerResults = useReaderResults();
   let isApplyingQuery = false;
   let isSyncingRoute = false;
 
@@ -33,10 +40,23 @@ export function useUrlSync() {
     return value === 'matrix' || value === 'roles' || value === 'compare' || value === 'skills' ? value : null;
   });
 
-  // Empty links from the nav inherit the selection. Back/Forward restores the
-  // exact snapshot, including an empty directory before opening the first role.
+  // Empty links from the nav inherit the current state. Back/Forward restores the
+  // page and its filters, but never undoes the selected roles. An address typed
+  // into the same tab also pops, without a direction, and applies in full.
   let popping = false;
-  onScopeDispose(router.options.history.listen(() => { popping = true; }));
+  let keepSelection = false;
+  onScopeDispose(router.options.history.listen((_to, _from, info) => {
+    popping = true;
+    keepSelection = !!info.direction;
+  }));
+
+  // The same place, whichever roles were selected at the time.
+  function place(path: unknown) {
+    if (typeof path !== 'string') return null;
+    const { path: base, query } = router.resolve(path);
+    const { roles: _roles, ...rest } = query;
+    return router.resolve({ path: base, query: rest }).fullPath;
+  }
 
   const syncStoreToRoute = async (canonicalize = false) => {
     if (!routeName.value || !datasetStore.hasDataset || isApplyingQuery || isSyncingRoute) {
@@ -55,9 +75,7 @@ export function useUrlSync() {
         query.q = explorerStore.roleSearchQuery;
       }
       if (explorerStore.trackFilter) query.track = explorerStore.trackFilter;
-      if (explorerStore.sectorFilter) {
-        query.sector = explorerStore.sectorFilter;
-      }
+      if (explorerStore.sectorFilters.length) query.sector = oneOrMany(explorerStore.sectorFilters);
       if (explorerStore.activeRoleKey) {
         query.role = explorerStore.activeRoleKey;
       }
@@ -88,8 +106,8 @@ export function useUrlSync() {
       if (explorerStore.skillSearchQuery) {
         query.q = explorerStore.skillSearchQuery;
       }
-      if (explorerStore.trackFilter) query.track = explorerStore.trackFilter;
-      if (explorerStore.sectorFilter) query.sector = explorerStore.sectorFilter;
+      if (explorerStore.selectedRoleKeys.length && explorerStore.skillScope === 'all') query.scope = 'all';
+      if (explorerStore.browsingAllSkills && explorerStore.skillSectors.length) query.sector = oneOrMany(explorerStore.skillSectors);
     }
 
     const detail = explorerStore.detail;
@@ -106,12 +124,13 @@ export function useUrlSync() {
 
       try {
         const destination = { name: routeName.value, query };
-        const opening = (query.skill && !route.query.skill) ||
-          (routeName.value === 'roles' && query.role && query.role !== route.query.role);
+        const onRoles = routeName.value === 'roles';
+        const opening = (query.skill && !route.query.skill) || (onRoles && query.role && query.role !== route.query.role);
+        const closing = (route.query.skill && !query.skill) || (onRoles && route.query.role && !query.role);
         if (!canonicalize && opening) {
-          await router.push({ ...destination, state: { readerParent: query.skill ? route.fullPath : null } });
-        } else if (!canonicalize && route.query.skill && !query.skill &&
-          router.options.history.state.readerParent === router.resolve(destination).fullPath) {
+          await router.push({ ...destination, state: { readerParent: route.fullPath } });
+        } else if (!canonicalize && closing &&
+          place(router.options.history.state.readerParent) === place(router.resolve(destination).fullPath)) {
           router.back();
         } else {
           await router.replace(destination);
@@ -128,6 +147,7 @@ export function useUrlSync() {
     }
 
     const restore = popping;
+    const keepRoles = restore && keepSelection;
     popping = false;
     const incomingRouteName = routeName.value;
     const incomingQuery = route.query;
@@ -155,7 +175,7 @@ export function useUrlSync() {
         return [];
       })();
 
-      if ((restore || roleKeys.length) && JSON.stringify(roleKeys) !== JSON.stringify(explorerStore.analyzedRoleKeys)) {
+      if (!keepRoles && (restore || roleKeys.length) && JSON.stringify(roleKeys) !== JSON.stringify(explorerStore.analyzedRoleKeys)) {
         explorerStore.setSelection(roleKeys);
         await explorerStore.runAnalysis(datasetStore.dataset, roleKeys);
       }
@@ -174,25 +194,21 @@ export function useUrlSync() {
         }
         if (restore || incomingQuery.order) explorerStore.matrix.reverse = incomingQuery.order === 'desc';
       }
-      const usesRoleFilters = incomingRouteName === 'roles' || incomingRouteName === 'skills';
-      if (restore && usesRoleFilters) {
-        explorerStore.trackFilter = '';
-        explorerStore.setSectorFilter('');
-      }
-      if (usesRoleFilters && typeof incomingQuery.track === 'string') {
-        explorerStore.trackFilter = incomingQuery.track;
-      }
-      if (typeof incomingQuery.sector === 'string' && usesRoleFilters) {
-        explorerStore.setSectorFilter(incomingQuery.sector);
-      }
-
+      const sectors = readStringArray(incomingQuery.sector).filter((sector) => datasetStore.sectors.includes(sector));
       if (incomingRouteName === 'roles') {
-        const activeRole = typeof incomingQuery.role === 'string' ? incomingQuery.role : null;
-        if (activeRole && datasetStore.roleByKey[activeRole]) {
-          explorerStore.setActiveRole(activeRole);
-        } else {
-          explorerStore.ensureActiveRole();
+        if (restore || sectors.length) explorerStore.sectorFilters = sectors;
+        if (restore || typeof incomingQuery.track === 'string') {
+          explorerStore.trackFilter = typeof incomingQuery.track === 'string' ? incomingQuery.track : '';
         }
+        if (focusedRole && datasetStore.roleByKey[focusedRole]) await explorerStore.openRole(datasetStore.dataset, focusedRole);
+        else explorerStore.closeRole();
+      } else explorerStore.closeRole();
+
+      if (incomingRouteName === 'skills') {
+        if (restore || sectors.length) explorerStore.skillSectors = sectors;
+        // A step that listed every skill keeps doing so after roles were selected.
+        if (incomingQuery.scope === 'all' || (restore && !roleKeys.length && explorerStore.selectedRoleKeys.length)) explorerStore.skillScope = 'all';
+        else if (restore || roleKeys.length) explorerStore.skillScope = 'selected';
       }
 
       if (incomingRouteName === 'compare') {
@@ -212,12 +228,9 @@ export function useUrlSync() {
       }
 
       if (typeof incomingQuery.skill === 'string') {
-        if (incomingRouteName === 'skills' && !explorerStore.selectedRoleKeys.length) {
-          await datasetStore.ensureGlobalSkillsLoaded();
-        }
+        if (incomingRouteName === 'skills' && explorerStore.browsingAllSkills) await datasetStore.ensureGlobalSkillsLoaded();
 
-        const results =
-          incomingRouteName === 'skills' && !explorerStore.selectedRoleKeys.length ? datasetStore.globalSkillsResults : explorerStore.analysisResults;
+        const results = readerResults.value;
         const directMatch = results?.uniqueSkills[incomingQuery.skill] ?? null;
         const titleMatches =
           directMatch || !results
@@ -266,7 +279,9 @@ export function useUrlSync() {
       routeName.value,
       ...(explorerStore.analysisResults?.roleKeys ?? []),
       explorerStore.roleSearchQuery,
-      explorerStore.sectorFilter,
+      explorerStore.sectorFilters.join('|'),
+      explorerStore.skillSectors.join('|'),
+      explorerStore.skillScope,
       explorerStore.trackFilter,
       explorerStore.matrix.scope,
       explorerStore.matrix.reverse,

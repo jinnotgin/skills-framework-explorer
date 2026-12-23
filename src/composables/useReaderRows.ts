@@ -1,12 +1,14 @@
 import { nextTick, onBeforeUnmount, watch } from 'vue';
 import { useExplorerStore } from '../stores/explorer';
 import { useUiStore } from '../stores/ui';
+import { useReaderResults } from './useReaderResults';
 
 // Each result view owns its filtered order. Move within a matrix column when
 // opened from a role cell, or across all visible skills from the title column.
 export function useReaderRows(keys: () => string[]) {
   const ui = useUiStore();
   const store = useExplorerStore();
+  const results = useReaderResults();
   watch(keys, order => { ui.skillOrder = order; }, { immediate: true });
   onBeforeUnmount(() => { ui.skillOrder = []; });
 
@@ -27,7 +29,7 @@ export function useReaderRows(keys: () => string[]) {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
     const index = ui.skillOrder.indexOf(key);
-    const next = store.analysisResults?.uniqueSkills[ui.skillOrder[index + (event.key === 'ArrowUp' ? -1 : 1)]];
+    const next = results.value?.uniqueSkills[ui.skillOrder[index + (event.key === 'ArrowUp' ? -1 : 1)]];
     if (!next || index < 0) return;
     open(next.skillKey, next.title);
     void nextTick(() => {

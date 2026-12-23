@@ -77,6 +77,6 @@ For each assignment, match code and proficiency exactly. Preserve all distinct u
 
 ## Workbench
 
-Use / to focus role search and Escape to close the active panel. Select roles for immediate analysis, then switch between Roles, Skills, Compare and Matrix. With no selection the Skills view searches the complete index. Matrix exports include all matching rows and roles across pages. Saved workspaces stay in local browser storage and reference role keys, so load the same source before restoring. Workbooks are processed on the device.
+Roles is a full-page finder: search, tick any number of sectors, and tick roles to select them. Open a role to read its profile, which does not change the selection. The selected roles stay in a bar on every page, where Add roles opens the same finder. Skills shows the selected roles or all skills, which can be narrowed to several sectors. Use / to focus the search on the current page and Escape to close the skill reader. Matrix exports include all matching rows and roles across pages. Saved workspaces stay in local browser storage and reference role keys, so load the same source before restoring. Workbooks are processed on the device.
 
 See the [audit transcript](docs/reference/original-audit.md) and [delivery plan](docs/enterprise-workbench.md).

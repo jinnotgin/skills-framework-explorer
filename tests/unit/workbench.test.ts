@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
+import { routeLocationKey } from 'vue-router';
 import CompareView from '../../src/components/results/CompareView.vue';
 import { useExplorerStore } from '../../src/stores/explorer';
 import { normalizeWorkbookRows, uploadProblem } from '../../src/lib/skills-framework/workbookSchema';
@@ -7,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { buildAnalysis, buildCompareRows } from '../../src/lib/skills-framework/analysis';
 import { createNormalizedDataset } from '../../src/lib/skills-framework/parser';
 import { delimited, requirements } from '../../src/lib/skills-framework/report';
-import { gapNote, incomplete, matchRank, matchesComparison, matchesSkill, scopeSkill, skillLinks, unusable } from '../../src/lib/skills-framework/workbench';
+import { gapNote, incomplete, matchRank, matchesComparison, matchesSkill, findRoles, scopeSkill, skillLinks, unusable } from '../../src/lib/skills-framework/workbench';
 import { formatRoleLabel, sortLevels } from '../../src/lib/skills-framework/utils';
 
 const roles = ['A', 'B', 'C', 'D', 'E'].map((Sector) => ({ Sector, Track: 'Production', 'Job Role': 'Production Manager' }));
@@ -49,11 +50,17 @@ describe('workbench accuracy', () => {
   });
   it('narrows a skill to the levels its scoped roles require', () => {
     const skill = results.uniqueSkills[results.uniqueSkillKeys[0]];
-    const scoped = scopeSkill(skill, 'C', '')!;
+    const scoped = scopeSkill(skill, ['C'])!;
     expect(scoped.roles.map((r) => r.sector)).toEqual(['C']);
     expect(scoped.proficiencyLevels).toEqual(['3']);
     expect(scoped.tscs.every((t) => t.proficiency === '3')).toBe(true);
-    expect(scopeSkill(skill, 'E', '')).toBeNull();
+    expect(scopeSkill(skill, ['E'])).toBeNull();
+  });
+  it('finds roles by every word and puts the closest title first', () => {
+    const role = (role: string, sector: string, track = '') => ({ role, sector, track });
+    const list = [role('Lead Data Engineer', 'ICT'), role('Data Engineer', 'ICT'), role('Engineer', 'Data Centres'), role('Nurse', 'Healthcare')];
+    expect(findRoles(list, 'data engineer').map((r) => r.role)).toEqual(['Data Engineer', 'Lead Data Engineer', 'Engineer']);
+    expect(findRoles(list, '')).toEqual(list);
   });
   it('says which upload was rejected and which workbooks are missing', () => {
     expect(uploadProblem(['framework', 'tscMap', 'unique'], ['notes.xlsx'])).toBe('');
@@ -142,7 +149,7 @@ it('keeps one comparison filter active when switching roles and toggling descrip
   const store = useExplorerStore(pinia);
   await store.runAnalysis(data, keys.slice(0, 3));
   store.setCompareFilter('levels');
-  const view = mount(CompareView, { global: { plugins: [pinia] } });
+  const view = mount(CompareView, { global: { plugins: [pinia], provide: { [routeLocationKey]: { name: 'compare' } } } });
   const filter = view.get<HTMLSelectElement>('select[aria-label="Filter comparison"]');
   expect(filter.element.value).toBe('levels');
   expect(filter.findAll('option')).toHaveLength(9);

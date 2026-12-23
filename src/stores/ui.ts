@@ -2,7 +2,9 @@ import { defineStore } from 'pinia';
 
 interface UiState {
   isMobile: boolean;
-  sidebarOpen: boolean;
+  pickerOpen: boolean;
+  /** The role list shows only the roles already selected. */
+  selectedOnly: boolean;
   dataModalOpen: boolean;
   readerExpanded: boolean;
   skillOrder: string[];
@@ -13,7 +15,8 @@ interface UiState {
 export const useUiStore = defineStore('ui', {
   state: (): UiState => ({
     isMobile: false,
-    sidebarOpen: true,
+    pickerOpen: false,
+    selectedOnly: false,
     dataModalOpen: false,
     readerExpanded: false,
     skillOrder: [],
@@ -22,12 +25,16 @@ export const useUiStore = defineStore('ui', {
   }),
   actions: {
     setIsMobile(value: boolean) {
-      if (value !== this.isMobile) this.sidebarOpen = !value;
       this.isMobile = value;
       if (value) this.readerExpanded = false;
     },
-    setSidebarOpen(value: boolean) {
-      this.sidebarOpen = value;
+    openPicker(selectedOnly = false) {
+      this.selectedOnly = selectedOnly;
+      this.pickerOpen = true;
+    },
+    closePicker() {
+      this.pickerOpen = false;
+      this.selectedOnly = false;
     },
     setDataModalOpen(value: boolean) {
       this.dataModalOpen = value;

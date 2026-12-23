@@ -121,4 +121,21 @@ describe('explorer store', () => {
     expect(explorerStore.compareSelection.role1).toBe('Technology|||Engineering|||Frontend Engineer');
     expect(explorerStore.compareSelection.role2).toBe('Technology|||Engineering|||Staff Frontend Engineer');
   });
+
+  it('opens a role profile without touching the selected roles, and keeps its reader while they change', async () => {
+    const store = useExplorerStore();
+    const dataset = createNormalizedDataset(fixture)!;
+    const [first, second] = dataset.roles.map((role) => role.key);
+    await store.selectRoles(dataset, [first]);
+    await store.openRole(dataset, second);
+    expect(store.selectedRoleKeys).toEqual([first]);
+    expect(store.profileResults?.roleKeys).toEqual([second]);
+    store.openRoleSkillDetail('any', 'Any', second);
+    await store.toggleRole(dataset, second);
+    expect(store.selectedRoleKeys).toEqual([first, second]);
+    expect(store.detail.open).toBe(true);
+    store.closeRole();
+    expect(store.detail.open).toBe(false);
+    expect(store.selectedRoleKeys).toEqual([first, second]);
+  });
 });

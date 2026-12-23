@@ -9,12 +9,18 @@ interface ExplorerState {
   selectedRoleKeys: RoleKey[];
   analyzedRoleKeys: RoleKey[];
   activeRoleKey: RoleKey | null;
+  /** The open role profile. Independent of the selection, so browsing never changes it. */
+  profileResults: AnalysisResults | null;
+  profileLoading: boolean;
+  profileRequestId: number;
   analysisResults: AnalysisResults | null;
   isAnalysisLoading: boolean;
   roleSearchQuery: string;
   matrix: { width: number; compact: boolean; reverse: boolean; scope: string };
   trackFilter: string;
-  sectorFilter: string;
+  sectorFilters: string[];
+  skillSectors: string[];
+  skillScope: 'selected' | 'all';
   skillSearchQuery: string;
   matrixSearchQuery: string;
   compareFilter: CompareFilter;
@@ -45,12 +51,17 @@ export const useExplorerStore = defineStore('explorer', {
     selectedRoleKeys: [],
     analyzedRoleKeys: [],
     activeRoleKey: null,
+    profileResults: null,
+    profileLoading: false,
+    profileRequestId: 0,
     analysisResults: null,
     isAnalysisLoading: false,
     roleSearchQuery: '',
     matrix: { width: 150, compact: true, reverse: false, scope: 'All variants' },
     trackFilter: '',
-    sectorFilter: '',
+    sectorFilters: [],
+    skillSectors: [],
+    skillScope: 'selected',
     skillSearchQuery: '',
     matrixSearchQuery: '',
     compareFilter: 'all',
@@ -65,6 +76,8 @@ export const useExplorerStore = defineStore('explorer', {
   getters: {
     selectedRoleSet: (state) => new Set(state.selectedRoleKeys),
     hasSelection: (state) => state.selectedRoleKeys.length > 0,
+    /** The Skills page lists the whole framework instead of the selected roles. */
+    browsingAllSkills: (state) => !state.selectedRoleKeys.length || state.skillScope === 'all',
     hasAnalysis: (state) => Boolean(state.analysisResults),
   },
   actions: {
@@ -72,40 +85,35 @@ export const useExplorerStore = defineStore('explorer', {
       this.roleSearchQuery = '';
       this.skillSearchQuery = '';
       this.matrixSearchQuery = '';
-      this.sectorFilter = '';
+      this.sectorFilters = [];
+      this.skillSectors = [];
+      this.skillScope = 'selected';
       this.trackFilter = '';
       this.compareFilter = 'all';
       this.matrix.scope = 'All variants';
       this.selectedRoleKeys = [];
       this.analyzedRoleKeys = [];
-      this.activeRoleKey = null;
+      this.closeRole();
       this.analysisResults = null;
       this.isAnalysisLoading = false;
       this.analysisRequestId += 1;
       this.compareSelection = { role1: null, role2: null };
       this.closeDetail();
     },
-    hydrateSelection(roleKeys: RoleKey[]) {
-      this.selectedRoleKeys = Array.from(new Set(roleKeys));
+    /** Every change to the selected roles goes through here, so each page updates at once. */
+    selectRoles(dataset: NormalizedDataset | null, roleKeys: RoleKey[]) {
+      this.setSelection(roleKeys);
+      return this.runAnalysis(dataset);
     },
-    toggleRole(roleKey: RoleKey) {
-      if (this.selectedRoleKeys.includes(roleKey)) {
-        this.selectedRoleKeys = this.selectedRoleKeys.filter((key) => key !== roleKey);
-      } else {
-        this.selectedRoleKeys = [...this.selectedRoleKeys, roleKey];
-      }
+    toggleRole(dataset: NormalizedDataset | null, roleKey: RoleKey) {
+      const keys = this.selectedRoleKeys;
+      return this.selectRoles(dataset, keys.includes(roleKey) ? keys.filter((key) => key !== roleKey) : [...keys, roleKey]);
     },
     setSelection(roleKeys: RoleKey[]) {
       this.selectedRoleKeys = Array.from(new Set(roleKeys));
     },
-    clearSelection() {
-      this.selectedRoleKeys = [];
-    },
     setRoleSearchQuery(value: string) {
       this.roleSearchQuery = value;
-    },
-    setSectorFilter(value: string) {
-      this.sectorFilter = value;
     },
     setSkillSearchQuery(value: string) {
       this.skillSearchQuery = value;
@@ -125,6 +133,7 @@ export const useExplorerStore = defineStore('explorer', {
     async runAnalysis(dataset: NormalizedDataset | null = null, roleKeys?: RoleKey[]) {
       const nextKeys = roleKeys ?? this.selectedRoleKeys;
       this.analyzedRoleKeys = [...nextKeys];
+      if (!nextKeys.length) this.skillScope = 'selected';
 
       const requestId = this.analysisRequestId + 1;
       this.analysisRequestId = requestId;
@@ -141,29 +150,40 @@ export const useExplorerStore = defineStore('explorer', {
         }
 
         this.analysisResults = nextResults ? markRaw(nextResults) : null;
-        this.ensureActiveRole();
         this.ensureCompareSelection();
-        this.closeDetail();
+        // The reader on an open role profile does not depend on the selection.
+        if (!this.activeRoleKey || this.detail.roleKey !== this.activeRoleKey) this.closeDetail();
       } finally {
         if (this.analysisRequestId === requestId) {
           this.isAnalysisLoading = false;
         }
       }
     },
-    setActiveRole(roleKey: RoleKey | null) {
+    async openRole(dataset: NormalizedDataset | null, roleKey: RoleKey) {
+      if (this.activeRoleKey === roleKey && this.profileResults) return;
+      if (this.activeRoleKey !== roleKey) this.closeDetail();
+      const requestId = ++this.profileRequestId;
       this.activeRoleKey = roleKey;
-      this.ensureActiveRole();
+      this.profileResults = null;
+      this.profileLoading = true;
+      try {
+        const results = dataset
+          ? buildAnalysis(dataset, [roleKey])
+          : buildAnalysisFromRoleAnalyses(await preloadedDatasetRepository.getRoleAnalyses([roleKey]));
+        if (this.profileRequestId === requestId) this.profileResults = results ? markRaw(results) : null;
+      } catch (error) {
+        // The profile page shows a retry when nothing loaded.
+        console.error(error);
+      } finally {
+        if (this.profileRequestId === requestId) this.profileLoading = false;
+      }
     },
-    ensureActiveRole() {
-      const roleKeys = this.analysisResults?.roleKeys ?? [];
-      if (roleKeys.length === 0) {
-        this.activeRoleKey = null;
-        return;
-      }
-
-      if (!this.activeRoleKey || !roleKeys.includes(this.activeRoleKey)) {
-        this.activeRoleKey = roleKeys[0] ?? null;
-      }
+    closeRole() {
+      if (this.activeRoleKey && this.detail.roleKey === this.activeRoleKey) this.closeDetail();
+      this.profileRequestId += 1;
+      this.activeRoleKey = null;
+      this.profileResults = null;
+      this.profileLoading = false;
     },
     ensureCompareSelection() {
       const roleKeys = this.analysisResults?.roleKeys ?? [];

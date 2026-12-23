@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
 import { defineComponent, h, nextTick } from 'vue';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount, flushPromises } from '@vue/test-utils';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router';
 
 import { useUrlSync } from '../../src/composables/useUrlSync';
 import { createNormalizedDataset } from '../../src/lib/skills-framework/parser';
@@ -115,12 +115,12 @@ const SyncHarness = defineComponent({
   },
 });
 
-async function mountHarness(initialPath: string) {
+async function mountHarness(initialPath: string, history = createMemoryHistory()) {
   const pinia = createPinia();
   setActivePinia(pinia);
 
   const router = createRouter({
-    history: createMemoryHistory(),
+    history,
     routes: [
       { name: 'roles', path: '/roles', component: SyncHarness },
       { name: 'matrix', path: '/matrix', component: SyncHarness },
@@ -249,19 +249,21 @@ describe('useUrlSync', () => {
     expect(store.matrix.reverse).toBe(true);
     wrapper.unmount();
   });
-  it('steps back through the reader, role and directory, and restores on Forward', async () => {
-    const { wrapper, router } = await mountHarness('/roles?q=developer');
-    const data = createNormalizedDataset(fixture);
+  it('steps back through the reader, role and finder without undoing the selection', async () => {
+    const { wrapper, router } = await mountHarness('/roles?q=engineer');
+    const data = createNormalizedDataset(fixture)!;
     useDatasetStore().setDataset(data, 'upload');
     await settle();
     const store = useExplorerStore();
-    store.setSelection([roleKeys[0]]);
-    await store.runAnalysis(data);
+    await store.openRole(data, roleKeys[0]);
     await settle();
-    const skill = store.analysisResults!.roles[roleKeys[0]].uniqueSkills[0];
+    expect(router.currentRoute.value.query.role).toBe(roleKeys[0]);
+    const skill = store.profileResults!.roles[roleKeys[0]].uniqueSkills[0];
     store.openRoleSkillDetail(skill.skillKey, skill.title, roleKeys[0]);
     await settle();
     expect(router.currentRoute.value.query.skill).toBe(skill.skillKey);
+    await store.toggleRole(data, roleKeys[0]);
+    await settle();
     router.back();
     await settle();
     expect(store.detail.open).toBe(false);
@@ -269,18 +271,50 @@ describe('useUrlSync', () => {
     router.back();
     await settle();
     expect(store.activeRoleKey).toBeNull();
-    expect(store.roleSearchQuery).toBe('developer');
-    router.forward();
+    expect(store.roleSearchQuery).toBe('engineer');
+    expect(store.selectedRoleKeys).toEqual([roleKeys[0]]);
+    expect(router.currentRoute.value.query.roles).toEqual([roleKeys[0]]);
+    wrapper.unmount();
+  });
+  it('returns to the finder entry when a profile closes, even after the selection changed', async () => {
+    const { wrapper, router } = await mountHarness('/roles?q=engineer', createWebHistory());
+    const data = createNormalizedDataset(fixture)!;
+    useDatasetStore().setDataset(data, 'upload');
+    await settle();
+    const store = useExplorerStore();
+    await store.openRole(data, roleKeys[0]);
+    await settle();
+    await store.toggleRole(data, roleKeys[1]);
+    await settle();
+    store.closeRole();
+    await vi.waitFor(() => expect(router.currentRoute.value.query.role).toBeUndefined());
     await settle();
     router.forward();
+    await vi.waitFor(() => expect(store.activeRoleKey).toBe(roleKeys[0]));
+    expect(store.selectedRoleKeys).toEqual([roleKeys[1]]);
+    wrapper.unmount();
+  });
+  it('reads one or several sectors, ignores unknown ones and writes them back', async () => {
+    const { wrapper, router } = await mountHarness('/roles?sector=Technology&sector=Gone');
+    const two = { ...fixture, jobRoleDescriptions: [...fixture.jobRoleDescriptions, { Sector: 'Design', Track: 'UX', 'Job Role': 'Designer' }] };
+    useDatasetStore().setDataset(createNormalizedDataset(two as DatasetRawData), 'upload');
     await settle();
-    expect(store.detail.kind).toBe('role-skill');
-    expect(store.detail.skillKey).toBe(skill.skillKey);
-    store.closeDetail();
+    const store = useExplorerStore();
+    expect(store.sectorFilters).toEqual(['Technology']);
+    expect(router.currentRoute.value.query.sector).toBe('Technology');
+    store.sectorFilters = ['Technology', 'Design'];
     await settle();
-    router.back();
+    expect(router.currentRoute.value.query.sector).toEqual(['Technology', 'Design']);
+    wrapper.unmount();
+  });
+  it('lists every skill next to a selection when the link asks for it', async () => {
+    const { wrapper, router } = await mountHarness('/skills?scope=all&roles=' + encodeURIComponent(roleKeys[0]));
+    useDatasetStore().setDataset(createNormalizedDataset(fixture), 'upload');
     await settle();
-    expect(store.activeRoleKey).toBeNull();
+    const store = useExplorerStore();
+    expect(store.selectedRoleKeys).toEqual([roleKeys[0]]);
+    expect(store.browsingAllSkills).toBe(true);
+    expect(router.currentRoute.value.query.scope).toBe('all');
     wrapper.unmount();
   });
   it.each(['matrix', 'compare'])('restores the reader on a %s deep link', async (view) => {

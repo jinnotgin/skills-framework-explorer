@@ -39,6 +39,7 @@ async function setup(count = 1, page: 'roles' | 'skills' | 'compare' | 'matrix' 
   useDatasetStore(pinia).setDataset(data, 'upload');
   store.setSelection(data.roles.slice(0, count).map((r) => r.key));
   await store.runAnalysis(data);
+  if (page === 'roles') await store.openRole(data, data.roles[0].key);
   const view = mount(
     { components: { Results, DetailPanel }, template: '<Results /><DetailPanel />' },
     { attachTo: document.body, global: { plugins: [pinia, router] } },

@@ -12,17 +12,11 @@
       </div>
     </div>
 
-    <div
-      v-if="uiStore.isMobile && uiStore.sidebarOpen"
-      class="fixed inset-0 z-30 bg-[var(--overlay-scrim)] lg:hidden"
-      @click="uiStore.setSidebarOpen(false)"
-    ></div>
+    <AppHeader @open-data-modal="uiStore.setDataModalOpen(true)" />
 
-    <AppHeader :inert="drawerOpen" @open-data-modal="uiStore.setDataModalOpen(true)" />
-
-    <main class="relative flex min-h-0 flex-1 pb-20 lg:overflow-hidden lg:pb-0">
-      <AppSidebar :inert="uiStore.readerExpanded" />
-      <section :inert="drawerOpen || uiStore.readerExpanded || (uiStore.isMobile && explorerStore.detail.open)" class="flex min-h-0 min-w-0 flex-1 flex-col">
+    <main class="relative flex min-h-0 flex-1 pb-[124px] lg:overflow-hidden lg:pb-0">
+      <section :inert="uiStore.readerExpanded || (uiStore.isMobile && explorerStore.detail.open)" class="flex min-h-0 min-w-0 flex-1 flex-col">
+        <SelectionBar v-if="datasetStore.hasDataset && !datasetStore.isPreloading" />
         <div v-if="datasetStore.isPreloading" class="workspace-surface">
           <DatasetLoading />
         </div>
@@ -53,7 +47,7 @@
           <div>© {{ copyrightYearLabel }}</div>
         </div>
         <div v-if="explorerStore.analysisResults" class="flex gap-4">
-          <span>{{ explorerStore.analysisResults.totalRoles }} {{ explorerStore.analysisResults.totalRoles === 1 ? 'role' : 'roles' }}</span>
+          <span>Selected: {{ explorerStore.analysisResults.totalRoles }} {{ explorerStore.analysisResults.totalRoles === 1 ? 'role' : 'roles' }}</span>
           <span>{{ new Set(Object.values(explorerStore.analysisResults.uniqueSkills).map(s => s.title)).size }} skill titles</span>
           <span>{{ explorerStore.analysisResults.totalUniqueSkills }} variants</span>
           <span>{{ explorerStore.analysisResults.totalTscs }} requirements</span>
@@ -73,7 +67,8 @@
     </footer>
 
     <DataModal />
-    <AppBottomNav :inert="drawerOpen" @open-sidebar="uiStore.setSidebarOpen(true)" />
+    <RolePicker />
+    <AppBottomNav />
   </div>
 </template>
 
@@ -85,10 +80,12 @@ import AppBottomNav from './components/layout/AppBottomNav.vue';
 import DatasetLoading from './components/layout/DatasetLoading.vue';
 import DataModal from './components/layout/DataModal.vue';
 import AppHeader from './components/layout/AppHeader.vue';
-import AppSidebar from './components/layout/AppSidebar.vue';
+import RolePicker from './components/roles/RolePicker.vue';
+import SelectionBar from './components/roles/SelectionBar.vue';
 import DetailPanel from './components/detail/DetailPanel.vue';
 import { useDatasetLoader } from './composables/useDatasetLoader';
 import { useResponsiveLayout } from './composables/useResponsiveLayout';
+import { useShortcuts } from './composables/useShortcuts';
 import { useUrlSync } from './composables/useUrlSync';
 import { skillLinks, unmatched } from './lib/skills-framework/workbench';
 import { useDatasetStore } from './stores/dataset';
@@ -99,7 +96,6 @@ import { APP_AUTHOR_NAME, APP_AUTHOR_URL, APP_COMMIT, APP_COPYRIGHT_START_YEAR, 
 const datasetStore = useDatasetStore();
 const explorerStore = useExplorerStore();
 const uiStore = useUiStore();
-const drawerOpen = computed(() => uiStore.isMobile && uiStore.sidebarOpen);
 const currentYear = new Date().getFullYear();
 const copyrightYearLabel =
   currentYear === APP_COPYRIGHT_START_YEAR ? `${APP_COPYRIGHT_START_YEAR}` : `${APP_COPYRIGHT_START_YEAR} - ${currentYear}`;
@@ -107,6 +103,9 @@ const copyrightYearLabel =
 useResponsiveLayout();
 useDatasetLoader();
 useUrlSync();
+useShortcuts();
+// Pages restore their own scroll. The browser would overwrite it after Back.
+history.scrollRestoration = 'manual';
 
 // Shown only when a code maps to several skills, which is when exports have more rows than requirements.
 const links = computed(() => {

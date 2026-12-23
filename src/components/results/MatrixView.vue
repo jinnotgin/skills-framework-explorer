@@ -1,7 +1,7 @@
 <template>
   <div v-if="store.isAnalysisLoading || !results" class="empty-results">
     <h2>{{ store.isAnalysisLoading ? 'Updating matrix' : 'Select roles to build a matrix' }}</h2>
-    <button class="action mt-3" @click="ui.setSidebarOpen(true)">Select roles</button>
+    <button class="action mt-3" @click="ui.openPicker()">Select roles</button>
   </div>
   <section v-else class="flex min-h-0 flex-1 flex-col">
     <div class="view-title">
@@ -25,7 +25,7 @@
         <input
           v-model="store.matrixSearchQuery"
           class="field max-w-xs"
-          type="search"
+          type="search" data-search
           placeholder="Skill, code or content"
           aria-label="Filter matrix"
         />

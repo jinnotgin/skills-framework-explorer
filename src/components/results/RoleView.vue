@@ -1,71 +1,38 @@
 <template>
-  <div v-if="explorerStore.isAnalysisLoading" class="empty-results">
-    <h2>Loading analysis</h2>
-    <p>Fetching the selected role analysis.</p>
-  </div>
-
-  <section v-else-if="!results && datasetStore.hasDataset" class="flex min-h-0 flex-1 flex-col">
-    <div class="view-title">
-      <div>
-        <h2>Role directory</h2>
-        <p>{{ directory.length.toLocaleString() }} {{ directory.length === 1 ? 'role' : 'roles' }} across {{ directorySectors }} {{ directorySectors === 1 ? 'sector' : 'sectors' }}</p>
-      </div>
-      <input
-        v-if="!uiStore.sidebarOpen"
-        class="field max-w-xs"
-        type="search"
-        aria-label="Search directory"
-        placeholder="Search roles"
-        v-model="explorerStore.roleSearchQuery"
-      />
-    </div>
-    <div class="page-panel overflow-auto">
-      <table class="dense-table directory">
-        <thead>
-          <tr>
-            <th>Job role</th>
-            <th>Sector</th>
-            <th>Track</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="r in directory.slice(0, shown)" :key="r.key" @click="inspect(r.key)">
-            <td>
-              <button class="link text-left">{{ r.role }}</button><small class="mobile-context">{{ r.sector }} · {{ r.track }}</small>
-            </td>
-            <td>
-              <span class="sector-tag" :data-color="datasetStore.sectors.indexOf(r.sector) % 5">{{ r.sector }}</span>
-            </td>
-            <td>{{ r.track }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <button v-if="directory.length > shown" class="link p-3" @click="shown += 100">Show more roles</button>
-      <p v-if="!directory.length" class="p-3">No roles match the current filters. <button class="link" @click="explorerStore.roleSearchQuery='';explorerStore.sectorFilter='';explorerStore.trackFilter=''">Clear filters</button></p>
-    </div>
+  <!-- Kept alive behind a profile, so going back returns to the same rows and scroll position. -->
+  <section v-show="!activeRoleKey" class="flex min-h-0 flex-1 flex-col">
+    <h2 class="sr-only">Find roles</h2>
+    <RoleFinder v-if="datasetStore.hasDataset" />
+    <div v-else class="empty-results"><h2>Load a dataset to browse roles</h2></div>
   </section>
-  <div v-else-if="!results" class="empty-results"><h2>Load a dataset to browse roles</h2></div>
 
-  <div v-else-if="!activeRole" class="empty-results">
-    <h2>No analysed role is selected</h2>
-    <p>Choose one of the analysed roles to inspect it.</p>
+  <div v-if="activeRoleKey && !activeRole" class="empty-results" role="status">
+    <template v-if="explorerStore.profileLoading">Loading role…</template>
+    <template v-else>
+      <h2>This role could not be loaded</h2>
+      <div class="mt-4 flex gap-2">
+        <button class="excel-btn" @click="explorerStore.openRole(datasetStore.dataset, activeRoleKey)">Try again</button>
+        <button class="icon-btn" @click="explorerStore.closeRole()">All roles</button>
+      </div>
+    </template>
   </div>
 
-  <div v-else class="space-y-2">
+  <div v-else-if="activeRole" class="space-y-2">
+    <button class="back" @click="explorerStore.closeRole()"><ArrowLeft :size="15" />All roles</button>
     <div class="view-title">
       <div>
         <h2>{{ activeRole.role }}</h2>
         <p>{{ activeRole.sector }} · {{ activeRole.track }} · {{ activeRole.tscs.length }} requirements{{ links === activeRole.tscs.length - unmatched(activeRole).length ? '' : ` · ${links} skill links` }}</p>
       </div>
-      <ReportActions name="Role" :count="filteredSkills.length + unmapped.length"
-        :roles="[formatRoleLabel(activeRole)]" :filter="skillQuery.trim()" :rows="roleRows" :details="roleDetails" />
+      <div class="flex flex-wrap items-center gap-2">
+        <button class="icon-btn select" :aria-pressed="selected" @click="explorerStore.toggleRole(datasetStore.dataset, activeRoleKey)">
+          <component :is="selected ? Check : Plus" :size="15" />{{ selected ? 'Selected' : 'Select role' }}
+        </button>
+        <ReportActions name="Role" :count="filteredSkills.length + unmapped.length"
+          :roles="[formatRoleLabel(activeRole)]" :filter="skillQuery.trim()" :rows="roleRows" :details="roleDetails" />
+      </div>
     </div>
     <section class="page-panel role-profile">
-      <div v-if="analyzedRoleOptions.length > 1" class="p-2 border-b">
-        <UiSelect aria-label="Active role" v-model="rolePickerValue">
-          <option v-for="role in analyzedRoleOptions" :key="role.key" :value="role.key">{{ role.label }}</option>
-        </UiSelect>
-      </div>
       <div :key="activeRoleKey" class="profile-sections">
         <details>
           <summary>Role overview</summary>
@@ -97,8 +64,9 @@
             </h3>
           </div>
 
-          <DensityControl class="hidden lg:block" /><div class="min-w-36 max-w-xs flex-1">
-            <UiInput v-model="skillQuery" aria-label="Filter role skills" placeholder="Skill, code or content" />
+          <div class="flex min-w-36 max-w-md flex-1 items-center gap-2">
+            <UiInput v-model="skillQuery" data-search aria-label="Filter role skills" placeholder="Skill, code or content" />
+            <DensityControl class="hidden lg:block" />
           </div>
         </div>
       </div>
@@ -200,47 +168,27 @@ import ReportActions from '../ui/ReportActions.vue';
 import { roleRequirements, skillCodes } from '../../lib/skills-framework/report';
 import SkillReference from '../ui/SkillReference.vue';
 import { matchHint, matchesSkill, incomplete, skillLinks, unmatched } from '../../lib/skills-framework/workbench';
-import { computed, ref, watch } from 'vue';
-import { Info } from 'lucide-vue-next';
+import { computed, nextTick, ref, watch } from 'vue';
+import { ArrowLeft, Check, Info, Plus } from 'lucide-vue-next';
 
+import RoleFinder from '../roles/RoleFinder.vue';
 import UiInput from '../ui/UiInput.vue';
-import UiSelect from '../ui/UiSelect.vue';
 import UiTooltip from '../ui/UiTooltip.vue';
 import UiVirtualTable from '../ui/UiVirtualTable.vue';
 import { formatRoleLabel, formatTscCcsTypeLabel, isGenericSkillType } from '../../lib/skills-framework/utils';
 import { useDatasetStore } from '../../stores/dataset';
 import { useExplorerStore } from '../../stores/explorer';
-import { useUiStore } from '../../stores/ui';
 import type { UniqueSkillAnalysis } from '../../lib/skills-framework/types';
 
 const datasetStore = useDatasetStore();
 const explorerStore = useExplorerStore();
-const uiStore = useUiStore();
 
 const skillQuery = ref('');
 
-const results = computed(() => explorerStore.analysisResults);
 const activeRoleKey = computed(() => explorerStore.activeRoleKey ?? '');
-const rolePickerValue = computed({
-  get: () => explorerStore.activeRoleKey ?? '',
-  set: (value: string) => explorerStore.setActiveRole(value || null),
-});
-const activeRole = computed(() => {
-  if (!results.value || !explorerStore.activeRoleKey) {
-    return null;
-  }
-
-  return results.value.roles[explorerStore.activeRoleKey] ?? null;
-});
+const activeRole = computed(() => explorerStore.profileResults?.roles[activeRoleKey.value] ?? null);
+const selected = computed(() => explorerStore.selectedRoleSet.has(activeRoleKey.value));
 const links = computed(() => (activeRole.value ? skillLinks([activeRole.value]) : 0));
-const analyzedRoleOptions = computed(() =>
-  (
-    results.value?.roleKeys.map((roleKey) => ({
-      key: roleKey,
-      label: formatRoleLabel(results.value!.roles[roleKey]),
-    })) ?? []
-  ).sort((left, right) => left.label.localeCompare(right.label)),
-);
 const filteredSkills = computed(() => {
   const role = activeRole.value;
   const query = skillQuery.value.trim().toLowerCase();
@@ -251,11 +199,14 @@ const filteredSkills = computed(() => {
   return role.uniqueSkills.filter((skill) => matchesSkill(skill, query));
 });
 
+// On a phone the whole page scrolls, so remember where the list was.
+let listScroll = 0;
 watch(
   () => explorerStore.activeRoleKey,
-  () => {
-    if (explorerStore.detail.kind === 'role-skill' && explorerStore.detail.roleKey !== activeRoleKey.value) explorerStore.closeDetail();
+  (key, previous) => {
     skillQuery.value = '';
+    if (key && !previous) listScroll = window.scrollY;
+    void nextTick(() => window.scrollTo(0, key ? 0 : listScroll));
   },
 );
 
@@ -290,20 +241,6 @@ function skillTypeLabel(skill: UniqueSkillAnalysis) {
 function isGenericSkill(skill: UniqueSkillAnalysis) {
   return isGenericSkillType(primaryTscCcsType(skill));
 }
-const shown = ref(100);
-const directory = computed(() =>
-  datasetStore.roles.filter(
-    (r) =>
-      (!explorerStore.sectorFilter || explorerStore.sectorFilter === r.sector) &&
-      (!explorerStore.trackFilter || explorerStore.trackFilter === r.track) &&
-      [r.role, r.sector, r.track].join(' ').toLowerCase().includes(explorerStore.roleSearchQuery.trim().toLowerCase()),
-  ),
-);
-const directorySectors = computed(() => new Set(directory.value.map((r) => r.sector)).size);
-function inspect(key: string) {
-  explorerStore.setSelection([key]);
-  void explorerStore.runAnalysis(datasetStore.dataset);
-}
 const unmapped = computed(
   () =>
     activeRole.value?.tscs.filter(
@@ -327,6 +264,23 @@ function roleDetails() {
 </script>
 
 <style scoped>
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  color: var(--primary-strong);
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.back:hover {
+  text-decoration: underline;
+}
+.select[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
 .profile-sections {
   display: flex;
   flex-wrap: wrap;

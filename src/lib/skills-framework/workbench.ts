@@ -27,10 +27,32 @@ export function skillLinks(roles: RoleAnalysis[]) {
   return roles.reduce((total, role) => total + role.uniqueSkills.reduce((n, skill) => n + skill.tscs.length, 0), 0);
 }
 
-/** Narrows a skill to the roles in one sector or track, with only the levels those roles need. */
-export function scopeSkill(skill: GlobalSkillAnalysis, sector: string, track: string): GlobalSkillAnalysis | null {
-  if (!sector && !track) return skill;
-  const roles = skill.roles.filter((r) => (!sector || r.sector === sector) && (!track || r.track === track));
+/** Finds roles where every typed word appears in the title, sector or track. Closest title first. */
+export function findRoles<T extends { role: string; sector: string; track: string }>(roles: T[], query: string): T[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return roles;
+  const words = q.split(/\s+/);
+  const rank = (role: T) => {
+    const title = role.role.toLowerCase();
+    if (title === q) return 0;
+    if (title.startsWith(q)) return 1;
+    if (title.includes(q)) return 2;
+    return words.every((word) => title.includes(word)) ? 3 : 4;
+  };
+  return roles
+    .filter((role) => {
+      const text = [role.role, role.sector, role.track].join(' ').toLowerCase();
+      return words.every((word) => text.includes(word));
+    })
+    .map((role) => ({ role, rank: rank(role) }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ role }) => role);
+}
+
+/** Narrows a skill to the roles in the chosen sectors, with only the levels those roles need. */
+export function scopeSkill(skill: GlobalSkillAnalysis, sectors: string[]): GlobalSkillAnalysis | null {
+  if (!sectors.length) return skill;
+  const roles = skill.roles.filter((r) => sectors.includes(r.sector));
   if (!roles.length) return null;
   const proficiencyLevels = sortLevels(roles.flatMap((r) => r.proficiencies));
   return { ...skill, roles, proficiencyLevels, tscs: skill.tscs.filter((t) => proficiencyLevels.includes(t.proficiency)) };

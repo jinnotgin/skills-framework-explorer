@@ -121,7 +121,7 @@
   </aside>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, ListChecks, Maximize2, Minimize2, X } from 'lucide-vue-next';
 import UiCopyButton from '../ui/UiCopyButton.vue';
 import ResizeGrip from '../ui/ResizeGrip.vue';
@@ -130,11 +130,10 @@ import { useRoute } from 'vue-router';
 import { compareTscEntries, comparisonSubtitle } from '../../lib/skills-framework/analysis';
 import { scopeSkill } from '../../lib/skills-framework/workbench';
 import { formatLevelHeading, formatLevelSummary, formatRoleLabel, sortLevels } from '../../lib/skills-framework/utils';
-import { useDatasetStore } from '../../stores/dataset';
+import { useReaderResults } from '../../composables/useReaderResults';
 import { useExplorerStore } from '../../stores/explorer';
 import { useUiStore } from '../../stores/ui';
 
-const datasetStore = useDatasetStore();
 const explorerStore = useExplorerStore();
 const uiStore = useUiStore();
 const route = useRoute();
@@ -142,17 +141,7 @@ const route = useRoute();
 const activeLevel = ref('');
 const scrollContainer = ref<HTMLElement | null>(null);
 
-const analysisResults = computed(() => {
-  if (explorerStore.analysisResults && explorerStore.selectedRoleKeys.length > 0) {
-    return explorerStore.analysisResults;
-  }
-
-  if (route.path === '/skills' && datasetStore.hasDataset && !explorerStore.selectedRoleKeys.length) {
-    return datasetStore.globalSkillsResults;
-  }
-
-  return explorerStore.analysisResults;
-});
+const analysisResults = useReaderResults();
 const detail = computed(() => explorerStore.detail);
 
 const roleSkillDetail = computed(() => {
@@ -223,8 +212,8 @@ const skillCentricDetail = computed(() => {
 
   const whole = analysisResults.value.uniqueSkills[detail.value.skillKey];
   const skill =
-    whole && route.path === '/skills' && !explorerStore.selectedRoleKeys.length
-      ? scopeSkill(whole, explorerStore.sectorFilter, explorerStore.trackFilter)
+    whole && route.name === 'skills' && explorerStore.browsingAllSkills
+      ? scopeSkill(whole, explorerStore.skillSectors)
       : whole;
   if (!skill) {
     return null;
@@ -295,23 +284,12 @@ function move(delta: number, event?: KeyboardEvent) {
   } else explorerStore.openSkillCentricDetail(next.skillKey, next.title, focusedRoleKey);
 }
 
-let restoreFilters = false;
-function checkWidth() {
-  if (uiStore.isMobile || !detail.value.open) return;
-  const filters = document.querySelector<HTMLElement>('.catalog');
-  if (uiStore.sidebarOpen && filters && window.innerWidth - filters.offsetWidth - width.value < 680) {
-    restoreFilters = true;
-    uiStore.setSidebarOpen(false);
-  }
-}
-watch([() => detail.value.open, width], ([open]) => {
-  if (open) checkWidth();
-  else {
-    uiStore.setReaderExpanded(false);
-    if (restoreFilters && !uiStore.isMobile) uiStore.setSidebarOpen(true);
-    restoreFilters = false;
-  }
-});
+watch(
+  () => detail.value.open,
+  (open) => {
+    if (!open) uiStore.setReaderExpanded(false);
+  },
+);
 watch(
   [() => detail.value.skillKey, levels],
   () => {
@@ -326,8 +304,6 @@ watch([() => uiStore.readerExpanded, () => detail.value.open], async ([expanded,
     reader.value?.focus({ preventScroll: true });
   }
 });
-onMounted(() => window.addEventListener('resize', checkWidth));
-onBeforeUnmount(() => window.removeEventListener('resize', checkWidth));
 </script>
 <style scoped>
 .reader {

@@ -7,14 +7,15 @@
   <div v-else-if="!results" class="empty-results">
     <h2>Compare roles</h2>
     <p>Select at least two roles to compare shared skills and proficiency differences.</p>
-    <UiButton v-if="datasetStore.hasDataset" class="mt-4" variant="primary" @click="uiStore.setSidebarOpen(true)">
+    <UiButton v-if="datasetStore.hasDataset" class="mt-4" variant="primary" @click="uiStore.openPicker()">
       Select roles
     </UiButton>
   </div>
 
   <div v-else-if="results.roleKeys.length < 2" class="empty-results">
     <h2>Select at least two roles</h2>
-    <p>Compare becomes available once the analysis includes two or more roles.</p>
+    <p>{{ formatRoleLabel(results.roles[results.roleKeys[0]]) }} is selected. Add another to see what differs.</p>
+    <UiButton class="mt-4" variant="primary" @click="uiStore.openPicker()">Add roles</UiButton>
   </div>
 
   <div v-else class="space-y-2 compare-page" :class="{comfortable: !explorerStore.matrix.compact}">
@@ -83,7 +84,7 @@
         </label>
         <input
           v-model="query"
-          type="search"
+          type="search" data-search
           class="field compare-search"
           placeholder="Skill, code or content"
           aria-label="Search comparison"

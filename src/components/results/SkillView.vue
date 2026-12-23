@@ -7,23 +7,29 @@
         <h2>Skill index</h2>
         <p>
           {{ filteredSkills.length.toLocaleString() }} {{ filteredSkills.length === 1 ? 'variant' : 'variants' }} · {{ scope }}
-          <button v-if="narrowed" class="link" @click="clearScope">Show all sectors</button>
         </p>
       </div>
       <ReportActions name="Skills" :count="filteredSkills.length" :roles="reportRoles"
-        :filter="[narrowed && scope, debouncedSkillQuery.trim()].filter(Boolean).join(' · ')" :rows="skillRows" :details="skillDetails" :json="copyPayload" />
+        :filter="[narrowed && explorerStore.skillSectors.join(', '), debouncedSkillQuery.trim()].filter(Boolean).join(' · ')" :rows="skillRows" :details="skillDetails" :json="copyPayload" />
     </div>
     <div class="index-tools">
+      <div v-if="explorerStore.hasSelection" class="scope" role="group" aria-label="Skills to show">
+        <button :aria-pressed="!showAllSkills" @click="explorerStore.skillScope = 'selected'">Selected roles</button>
+        <button :aria-pressed="showAllSkills" @click="explorerStore.skillScope = 'all'">All skills</button>
+      </div>
+      <SectorMenu v-if="showAllSkills" v-model="explorerStore.skillSectors" :items="sectorCounts" />
       <label class="find"
         ><Search :size="15" /><input
           v-model="skillInput"
           class="field"
           type="search"
+          data-search
           aria-label="Search skills"
           placeholder="Search skills, codes, knowledge or abilities"
       /></label>
-      <DensityControl />
+      <DensityControl class="density" />
     </div>
+    <FilterChips v-if="narrowed" :items="explorerStore.skillSectors" @remove="removeSector" @clear="clearScope" />
     <UiVirtualTable
       v-if="filteredSkills.length"
       ref="table"
@@ -133,6 +139,8 @@ import ReportActions from '../ui/ReportActions.vue';
 import { buildAnalysis } from '../../lib/skills-framework/analysis';
 import { preloadedDatasetRepository } from '../../lib/skills-framework/preloadedRepository';
 import { delimited, requirements, roleRequirements, skillCodes } from '../../lib/skills-framework/report';
+import FilterChips from '../roles/FilterChips.vue';
+import SectorMenu from '../roles/SectorMenu.vue';
 import SkillReference from '../ui/SkillReference.vue';
 import { matchHint, matchRank, scopeSkill } from '../../lib/skills-framework/workbench';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
@@ -163,32 +171,42 @@ const skillInput = ref(explorerStore.skillSearchQuery);
 const debouncedSkillQuery = ref(explorerStore.skillSearchQuery);
 let debounceTimer: number | undefined;
 
-const showAllSkills = computed(() => datasetStore.hasDataset && !explorerStore.selectedRoleKeys.length);
+const showAllSkills = computed(() => datasetStore.hasDataset && explorerStore.browsingAllSkills);
 const results = computed(() => (showAllSkills.value ? datasetStore.globalSkillsResults : explorerStore.analysisResults));
 const loadingState = computed(
-  () => explorerStore.isAnalysisLoading || (showAllSkills.value && datasetStore.isGlobalSkillsLoading),
+  () => (showAllSkills.value ? datasetStore.isGlobalSkillsLoading : explorerStore.isAnalysisLoading),
 );
-// With no roles selected, the sector and track filters narrow the index itself.
-const narrowed = computed(() => showAllSkills.value && !!(explorerStore.sectorFilter || explorerStore.trackFilter));
+// Sectors narrow the whole framework. Selected roles are already a scope of their own.
+const narrowed = computed(() => showAllSkills.value && explorerStore.skillSectors.length > 0);
 const allSkills = computed(() => {
   const list = results.value?.uniqueSkillKeys.map((skillKey) => results.value!.uniqueSkills[skillKey]) ?? [];
   if (!narrowed.value) return list;
-  return list.flatMap((skill) => scopeSkill(skill, explorerStore.sectorFilter, explorerStore.trackFilter) ?? []);
+  return list.flatMap((skill) => scopeSkill(skill, explorerStore.skillSectors) ?? []);
 });
 function clearScope() {
-  explorerStore.setSectorFilter('');
-  explorerStore.trackFilter = '';
+  explorerStore.skillSectors = [];
 }
+function removeSector(sector: string) {
+  explorerStore.skillSectors = explorerStore.skillSectors.filter((s) => s !== sector);
+}
+const sectorCounts = computed(() => {
+  const counts = new Map<string, number>();
+  const all = showAllSkills.value ? results.value : null;
+  for (const key of all?.uniqueSkillKeys ?? []) {
+    for (const sector of new Set(all!.uniqueSkills[key].roles.map((role) => role.sector))) counts.set(sector, (counts.get(sector) ?? 0) + 1);
+  }
+  return datasetStore.sectors.map((sector) => ({ sector, count: counts.get(sector) ?? 0 }));
+});
 
 const table = ref<InstanceType<typeof UiVirtualTable>>();
 const height = computed(() => (explorerStore.matrix.compact ? 46 : 64));
-const single = computed(() => explorerStore.selectedRoleKeys.length === 1);
+const single = computed(() => !showAllSkills.value && explorerStore.selectedRoleKeys.length === 1);
 const scope = computed(() => {
   const role = single.value && datasetStore.roleByKey[explorerStore.selectedRoleKeys[0]];
   return role
     ? formatRoleLabel(role)
     : narrowed.value
-      ? [explorerStore.trackFilter, explorerStore.sectorFilter].filter(Boolean).join(' · ')
+      ? explorerStore.skillSectors.length > 2 ? explorerStore.skillSectors.length + ' sectors' : explorerStore.skillSectors.join(' and ')
     : showAllSkills.value
       ? 'All roles'
       : explorerStore.selectedRoleKeys.length + ' selected roles';
@@ -287,8 +305,7 @@ watch(height, (next, prev) => {
 });
 
 const reportRoles = computed(() => results.value?.roleKeys.map(key => results.value!.roles[key] ?? datasetStore.roleByKey[key])
-  .filter(role => !narrowed.value || ((!explorerStore.sectorFilter || role.sector === explorerStore.sectorFilter) &&
-    (!explorerStore.trackFilter || role.track === explorerStore.trackFilter)))
+  .filter(role => !narrowed.value || explorerStore.skillSectors.includes(role.sector))
   .map(formatRoleLabel) ?? []);
 function skillRows() {
   return [
@@ -387,11 +404,31 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
 }
-.index-tools {
-  justify-content: space-between;
-}
 .find {
-  width: min(100%, 480px);
+  flex: 0 1 480px;
+}
+.density {
+  margin-left: auto;
+}
+.scope {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 9px;
+  background: #ebebf2;
+}
+.scope button {
+  min-height: 29px;
+  padding: 0 11px;
+  border-radius: 7px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 550;
+}
+.scope button[aria-pressed='true'] {
+  background: white;
+  color: var(--primary-strong);
+  box-shadow: 0 1px 2px #1b203520;
 }
 .index-scroll {
   flex: 1;
@@ -510,8 +547,17 @@ tr:focus-within .row-tools,
 }
 @media (max-width: 1023px) {
   .skill-index {
-    height: calc(100dvh - 155px);
+    height: calc(100dvh - 206px);
     flex: none;
+  }
+  .index-tools {
+    flex-wrap: wrap;
+  }
+  .find {
+    flex: 1 1 60%;
+  }
+  .density {
+    margin: 0;
   }
   :deep(.skill-grid) {
     min-width: 0;
