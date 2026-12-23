@@ -29,16 +29,12 @@
           placeholder="Skill, code or content"
           aria-label="Filter matrix"
         />
-        <select v-model="scope" class="field max-w-44" aria-label="Coverage filter">
-          <option>All variants</option>
-          <option>All available roles</option>
-          <option>Partial coverage</option>
-        </select>
+        <UiPicker v-model="scope" class="w-44" label="Coverage" :options="coverage" />
 
         <label class="hidden lg:flex items-center gap-2 text-xs"
           >Column width <input type="range" min="120" max="360" v-model.number="width"
         /></label>
-        <label class="text-xs"><input type="checkbox" v-model="compact" /> Compact</label>
+        <DensityControl class="ml-auto" />
       </div>
       <p v-if="roles.some((r) => !r.available)" role="status" class="bg-amber-50 p-3">
         Roles with most or all of their data missing are marked N/A and excluded from coverage.
@@ -107,10 +103,13 @@ import SkillReference from '../ui/SkillReference.vue';
 import { gapNote, matchHint, unusable, matchesSkill } from '../../lib/skills-framework/workbench';
 import { roleRequirements, skillCodes } from '../../lib/skills-framework/report';
 import LevelMark from '../ui/LevelMark.vue';
+import DensityControl from '../ui/DensityControl.vue';
 import ReportActions from '../ui/ReportActions.vue';
+import UiPicker from '../ui/UiPicker.vue';
 const store = useExplorerStore(),
   ui = useUiStore();
 const results = computed(() => store.analysisResults);
+const coverage = ['All variants', 'All available roles', 'Partial coverage'].map((value) => ({ value }));
 const { scope, width, compact, reverse } = toRefs(store.matrix);
 const page = ref(0),
   start = ref(0);

@@ -39,7 +39,9 @@ type Workspace = {
   sectors?: string[];
   skillSectors?: string[];
   skillScope?: typeof store.skillScope;
-  track: string;
+  /** Saved before several tracks could be chosen. */
+  track?: string;
+  tracks?: string[];
   query: string;
   skill: string;
   matrixSearch?: string;
@@ -90,7 +92,7 @@ function save() {
       sectors: [...store.sectorFilters],
       skillSectors: [...store.skillSectors],
       skillScope: store.skillScope,
-      track: store.trackFilter,
+      tracks: [...store.trackFilters],
       query: store.roleSearchQuery,
       skill: store.skillSearchQuery,
       matrixSearch: store.matrixSearchQuery,
@@ -116,7 +118,7 @@ async function restore(w: Workspace) {
   store.closeRole();
   store.sectorFilters = (w.sectors ?? [w.sector ?? '']).filter((sector) => data.sectors.includes(sector));
   store.skillSectors = (w.skillSectors ?? []).filter((sector) => data.sectors.includes(sector));
-  store.trackFilter = w.track;
+  store.trackFilters = (w.tracks ?? [w.track ?? '']).filter((track) => data.roles.some((role) => role.track === track));
   store.setRoleSearchQuery(w.query);
   store.setSkillSearchQuery(w.skill);
   store.matrixSearchQuery = w.matrixSearch ?? (w.path === '/matrix' ? w.skill : '');

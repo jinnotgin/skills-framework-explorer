@@ -53,7 +53,7 @@ describe('skill index and reader', () => {
     const { view, store } = await setup();
     expect(view.get('thead').text()).toContain('Framework reference');
     expect(view.get('tr[data-index="0"]').attributes('style')).toContain('46px');
-    await view.get('select[aria-label="Row density"]').setValue('comfortable');
+    await view.get('[aria-label="Comfortable"]').trigger('click');
     expect(view.get('tr[data-index="0"]').attributes('style')).toContain('64px');
     await view.get('th:nth-child(3) button').trigger('click');
     await view.get('tr[data-index="0"]').trigger('dblclick');

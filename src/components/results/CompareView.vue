@@ -49,39 +49,29 @@
           >
             <ArrowLeftRight :size="16" />
           </button>
-          <label v-if="key" class="role-choice">
+          <UiPicker v-if="key" :model-value="key" :label="'Role ' + (index + 1)" :options="roleOptions" @update:model-value="chooseRole(index, $event)">
+            <template #trigger><span class="role-choice" :class="{ second: index }">
             <span class="role-number">{{ index + 1 }}</span>
             <span class="min-w-0">
               <strong>{{ results.roles[key].role }}</strong>
               <small>{{ [results.roles[key].track, results.roles[key].sector].filter(Boolean).join(' · ') }}</small>
             </span>
             <ChevronDown :size="15" />
-            <select
-              :aria-label="'Role ' + (index + 1)"
-              :value="key"
-              @change="chooseRole(index, ($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="role in roleOptions" :key="role.key" :value="role.key">{{ role.label }}</option>
-            </select>
-          </label>
+            </span></template>
+          </UiPicker>
         </template>
       </div>
       <div v-if="!unavailable" class="comparison-tools">
         <div class="quick-filters" role="group" aria-label="Common comparisons">
           <button v-for="f in quickFilters" :key="f.value" :aria-pressed="explorerStore.compareFilter === f.value" @click="explorerStore.setCompareFilter(f.value)">{{ f.label }} <b>{{ countFor(f.value) }}</b></button>
         </div>
-        <label class="filter-choice" :class="{refined: !quickFilters.some(f=>f.value === explorerStore.compareFilter)}">
+        <UiPicker :model-value="explorerStore.compareFilter" label="Filter comparison" :options="filterOptions" @update:model-value="explorerStore.setCompareFilter($event)">
+          <template #trigger><span class="filter-choice" :class="{refined: !quickFilters.some(f=>f.value === explorerStore.compareFilter)}">
           <span>{{ quickFilters.some(f=>f.value === explorerStore.compareFilter) ? 'More' : filters.find(f=>f.value === explorerStore.compareFilter)?.label }}</span>
           <ListFilter :size="15" />
-          <select
-            aria-label="Filter comparison"
-            :value="explorerStore.compareFilter"
-            @change="explorerStore.setCompareFilter(($event.target as HTMLSelectElement).value as CompareFilter)"
-          >
-            <option v-for="filter in filters" :key="filter.value" :value="filter.value">{{ filter.label }} ({{ countFor(filter.value) }})</option>
-          </select>
           <ChevronDown :size="14" />
-        </label>
+          </span></template>
+        </UiPicker>
         <input
           v-model="query"
           type="search" data-search
@@ -186,6 +176,7 @@ import type { CompareFilter } from '../../lib/skills-framework/types';
 import { ChevronDown, FileText, ArrowLeftRight, ListFilter } from 'lucide-vue-next';
 
 import UiButton from '../ui/UiButton.vue';
+import UiPicker from '../ui/UiPicker.vue';
 import { buildCompareRows } from '../../lib/skills-framework/analysis';
 import { formatLevelHeading, formatRoleLabel } from '../../lib/skills-framework/utils';
 import { useDatasetStore } from '../../stores/dataset';
@@ -213,11 +204,14 @@ const results = computed(() => explorerStore.analysisResults);
 const roleOptions = computed(() =>
   (
     results.value?.roleKeys.map((roleKey) => ({
-      key: roleKey,
-      label: formatRoleLabel(results.value!.roles[roleKey]),
+      value: roleKey,
+      label: results.value!.roles[roleKey].role,
+      hint: [results.value!.roles[roleKey].track, results.value!.roles[roleKey].sector].filter(Boolean).join(' · '),
     })) ?? []
   ).sort((left, right) => left.label.localeCompare(right.label)),
 );
+
+const filterOptions = computed(() => filters.map(({ value, label }) => ({ value, label, count: countFor(value) })));
 
 const role1 = computed(() => explorerStore.compareSelection.role1);
 const role2 = computed(() => explorerStore.compareSelection.role2);
@@ -321,12 +315,14 @@ function openCompareDetail(skillKey: string, skillTitle: string) {
 .pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
   gap: 10px;
   padding: 12px;
 }
+.swap {
+  align-self: center;
+}
 .role-choice {
-  position: relative;
+  height: 100%;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -355,25 +351,14 @@ function openCompareDetail(skillKey: string, skillTitle: string) {
   color: var(--primary-strong);
   font-weight: 650;
 }
-.role-choice:last-child .role-number {
+.second .role-number {
   background: #e1eaff;
   color: #3654a4;
 }
-.role-choice select {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
 .role-choice:hover,
-.role-choice:focus-within {
+[aria-expanded='true'] > .role-choice {
   border-color: var(--primary);
   background: #faf9ff;
-}
-.role-choice:focus-within {
-  box-shadow: 0 0 0 2px var(--primary-soft);
 }
 .comparison-tools {
   display: flex;
@@ -394,8 +379,6 @@ function openCompareDetail(skillKey: string, skillTitle: string) {
 .quick-filters button[aria-pressed=true] {background:white;color:var(--primary-strong);box-shadow:0 1px 3px #23234425}
 .filter-choice {display:flex;gap:5px;align-items:center;position:relative;color:var(--text-primary);min-height:32px;}
 .filter-choice.refined {background:var(--primary-soft);color:var(--primary-strong)}
-.filter-choice select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
-.filter-choice:focus-within {outline:2px solid var(--primary)}
 .filter-choice svg:first-of-type {order:-1}
 .gap-label,.mobile-gap {font-weight:600;color:var(--primary-strong);font-size:12px;}
 .equal :is(.gap-label,.mobile-gap) {color:var(--text-muted);font-weight:400}

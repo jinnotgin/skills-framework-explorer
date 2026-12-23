@@ -5,6 +5,7 @@
       <strong>Sectors</strong>
       <button v-if="modelValue.length" type="button" class="link" @click="$emit('update:modelValue', [])">Clear {{ modelValue.length }}</button>
     </div>
+    <input v-model="query" class="field" type="search" aria-label="Filter sectors" placeholder="Filter sectors" />
     <label v-for="item in visible" :key="item.sector" :class="{ on: modelValue.includes(item.sector) }">
       <input type="checkbox" :checked="modelValue.includes(item.sector)" @change="toggle(item.sector)" />
       <span>{{ item.sector }}</span>
@@ -14,13 +15,18 @@
   </fieldset>
 </template>
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = defineProps<{ modelValue: string[]; items: { sector: string; count: number }[] }>();
 const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>();
 
 // An empty sector stays listed while ticked, so it can always be unticked.
-const visible = computed(() => props.items.filter((item) => item.count || props.modelValue.includes(item.sector)));
+const query = ref('');
+const visible = computed(() =>
+  props.items.filter(
+    (item) => (item.count || props.modelValue.includes(item.sector)) && item.sector.toLowerCase().includes(query.value.trim().toLowerCase()),
+  ),
+);
 function toggle(sector: string) {
   const on = props.modelValue.includes(sector);
   emit('update:modelValue', on ? props.modelValue.filter((s) => s !== sector) : [...props.modelValue, sector]);
@@ -62,7 +68,12 @@ label.on {
   color: var(--primary-strong);
   font-weight: 570;
 }
-input {
+.field {
+  margin: 0 4px 6px;
+  width: calc(100% - 8px);
+  height: 32px;
+}
+label input {
   flex: none;
   width: 16px;
   height: 16px;

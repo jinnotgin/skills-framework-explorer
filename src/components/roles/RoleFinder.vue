@@ -13,17 +13,12 @@
         />
         <kbd v-if="!store.roleSearchQuery" class="hidden lg:block">/</kbd>
       </label>
-      <button class="icon-btn sector-toggle" :aria-expanded="sectorsOpen" @click="sectorsOpen = !sectorsOpen">
-        <ListFilter :size="15" />Sectors<b v-if="store.sectorFilters.length">{{ store.sectorFilters.length }}</b>
-      </button>
-      <select v-model="store.trackFilter" class="field track" aria-label="Track">
-        <option value="">All tracks</option>
-        <option v-for="track in tracks" :key="track">{{ track }}</option>
-      </select>
+      <UiPicker v-model="store.sectorFilters" class="filter sector-filter" label="Sectors" :options="sectorOptions" />
+      <UiPicker v-model="store.trackFilters" class="filter" label="Tracks" :options="trackOptions" />
     </div>
 
     <div class="finder-body">
-      <SectorList class="finder-sectors" :class="{ open: sectorsOpen }" v-model="store.sectorFilters" :items="sectorCounts" />
+      <SectorList class="finder-sectors" v-model="store.sectorFilters" :items="sectorCounts" />
 
       <div class="finder-results">
         <FilterChips v-if="!ui.selectedOnly" :items="chips" @remove="removeChip" @clear="clearFilters" />
@@ -81,7 +76,7 @@
 </template>
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { ListFilter, Search } from 'lucide-vue-next';
+import { Search } from 'lucide-vue-next';
 
 import { findRoles } from '../../lib/skills-framework/workbench';
 import { formatRoleLabel } from '../../lib/skills-framework/utils';
@@ -90,6 +85,7 @@ import { useExplorerStore } from '../../stores/explorer';
 import { useUiStore } from '../../stores/ui';
 import FilterChips from './FilterChips.vue';
 import SectorList from './SectorList.vue';
+import UiPicker from '../ui/UiPicker.vue';
 
 // On the Roles page a row opens its profile. In the picker dialog a row selects the role.
 const props = defineProps<{ picker?: boolean }>();
@@ -99,11 +95,10 @@ const store = useExplorerStore();
 const ui = useUiStore();
 
 const limit = ref(100);
-const sectorsOpen = ref(false);
 
 const found = computed(() => findRoles(data.roles, store.roleSearchQuery));
 const inSectors = (role: { sector: string }) => !store.sectorFilters.length || store.sectorFilters.includes(role.sector);
-const inTrack = (role: { track: string }) => !store.trackFilter || role.track === store.trackFilter;
+const inTrack = (role: { track: string }) => !store.trackFilters.length || store.trackFilters.includes(role.track);
 const rows = computed(() =>
   ui.selectedOnly
     ? store.selectedRoleKeys.map((key) => data.roleByKey[key]).filter(Boolean)
@@ -115,19 +110,40 @@ const sectorCounts = computed(() => {
   for (const role of found.value) if (inTrack(role)) counts.set(role.sector, (counts.get(role.sector) ?? 0) + 1);
   return data.sectors.map((sector) => ({ sector, count: counts.get(sector) ?? 0 }));
 });
-const tracks = computed(() => [...new Set(data.roles.filter(inSectors).map((role) => role.track).filter(Boolean))].sort());
+const sectorOptions = computed(() =>
+  sectorCounts.value
+    .filter((item) => item.count || store.sectorFilters.includes(item.sector))
+    .map((item) => ({ value: item.sector, count: item.count })),
+);
+const tracks = computed(() => new Set(data.roles.filter(inSectors).map((role) => role.track).filter(Boolean)));
+const trackOptions = computed(() => {
+  const byTrack = new Map<string, { count: number; sectors: Set<string> }>();
+  for (const track of store.trackFilters) byTrack.set(track, { count: 0, sectors: new Set() });
+  for (const role of found.value) {
+    if (!role.track || !inSectors(role)) continue;
+    const entry = byTrack.get(role.track) ?? { count: 0, sectors: new Set<string>() };
+    entry.count += 1;
+    entry.sectors.add(role.sector);
+    byTrack.set(role.track, entry);
+  }
+  return [...byTrack]
+    .map(([value, { count, sectors }]) => ({ value, count, hint: sectors.size > 2 ? sectors.size + ' sectors' : [...sectors].join(', ') }))
+    .sort((a, b) => a.value.localeCompare(b.value));
+});
 
-const chips = computed(() => [...store.sectorFilters, ...(store.trackFilter ? [store.trackFilter] : [])]);
+const chips = computed(() => [...store.sectorFilters, ...store.trackFilters]);
 const filtering = computed(() => chips.value.length > 0 || store.roleSearchQuery.trim() !== '');
 const unselected = computed(() => rows.value.map((role) => role.key).filter((key) => !store.selectedRoleSet.has(key)));
 
-function removeChip(item: string) {
-  if (item === store.trackFilter) store.trackFilter = '';
-  else store.sectorFilters = store.sectorFilters.filter((sector) => sector !== item);
+// By position, since a track can share its name with a sector.
+function removeChip(_item: string, index: number) {
+  const sectors = store.sectorFilters.length;
+  if (index < sectors) store.sectorFilters = store.sectorFilters.filter((_, i) => i !== index);
+  else store.trackFilters = store.trackFilters.filter((_, i) => i !== index - sectors);
 }
 function clearFilters() {
   store.sectorFilters = [];
-  store.trackFilter = '';
+  store.trackFilters = [];
 }
 function select(keys: string[]) {
   void store.selectRoles(data.dataset, keys);
@@ -145,14 +161,14 @@ function activate(key: string) {
 }
 
 watch(
-  () => [store.roleSearchQuery, store.sectorFilters, store.trackFilter],
+  () => [store.roleSearchQuery, store.sectorFilters, store.trackFilters],
   () => {
     ui.selectedOnly = false;
     limit.value = 100;
   },
 );
 watch(tracks, (list) => {
-  if (list.length && store.trackFilter && !list.includes(store.trackFilter)) store.trackFilter = '';
+  if (list.size && store.trackFilters.some((track) => !list.has(track))) store.trackFilters = store.trackFilters.filter((track) => list.has(track));
 });
 watch(
   () => store.hasSelection,
@@ -186,11 +202,11 @@ watch(
 .find svg {
   left: 12px;
 }
-.track {
-  width: 240px;
+.filter {
+  width: 170px;
   height: 42px;
 }
-.sector-toggle {
+.sector-filter {
   display: none;
 }
 .finder-body {
@@ -320,20 +336,8 @@ small {
   .find {
     flex-basis: 100%;
   }
-  .sector-toggle {
-    display: inline-flex;
-    height: 42px;
-  }
-  .sector-toggle b {
-    min-width: 18px;
-    padding: 0 5px;
-    border-radius: 9px;
-    background: var(--primary);
-    color: white;
-    font-size: 11px;
-    line-height: 18px;
-  }
-  .track {
+  .filter {
+    display: block;
     flex: 1;
     width: auto;
   }
@@ -342,13 +346,6 @@ small {
   }
   .finder-sectors {
     display: none;
-    width: auto;
-    max-height: 45dvh;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-default);
-  }
-  .finder-sectors.open {
-    display: block;
   }
   th:nth-child(n + 3),
   td:nth-child(n + 3) {
@@ -368,6 +365,10 @@ small {
   .finder:not(.picker) :is(.finder-body, .finder-results, .finder-table) {
     flex: none;
     overflow: visible;
+  }
+  /* Beside the sector list, the results take the width that is left. */
+  .finder:not(.picker) .finder-results {
+    flex: 1;
   }
   .finder:not(.picker) thead {
     display: none;

@@ -17,7 +17,7 @@ interface ExplorerState {
   isAnalysisLoading: boolean;
   roleSearchQuery: string;
   matrix: { width: number; compact: boolean; reverse: boolean; scope: string };
-  trackFilter: string;
+  trackFilters: string[];
   sectorFilters: string[];
   skillSectors: string[];
   skillScope: 'selected' | 'all';
@@ -58,7 +58,7 @@ export const useExplorerStore = defineStore('explorer', {
     isAnalysisLoading: false,
     roleSearchQuery: '',
     matrix: { width: 150, compact: true, reverse: false, scope: 'All variants' },
-    trackFilter: '',
+    trackFilters: [],
     sectorFilters: [],
     skillSectors: [],
     skillScope: 'selected',
@@ -88,7 +88,7 @@ export const useExplorerStore = defineStore('explorer', {
       this.sectorFilters = [];
       this.skillSectors = [];
       this.skillScope = 'selected';
-      this.trackFilter = '';
+      this.trackFilters = [];
       this.compareFilter = 'all';
       this.matrix.scope = 'All variants';
       this.selectedRoleKeys = [];

@@ -74,7 +74,7 @@ export function useUrlSync() {
       if (explorerStore.roleSearchQuery) {
         query.q = explorerStore.roleSearchQuery;
       }
-      if (explorerStore.trackFilter) query.track = explorerStore.trackFilter;
+      if (explorerStore.trackFilters.length) query.track = oneOrMany(explorerStore.trackFilters);
       if (explorerStore.sectorFilters.length) query.sector = oneOrMany(explorerStore.sectorFilters);
       if (explorerStore.activeRoleKey) {
         query.role = explorerStore.activeRoleKey;
@@ -197,9 +197,8 @@ export function useUrlSync() {
       const sectors = readStringArray(incomingQuery.sector).filter((sector) => datasetStore.sectors.includes(sector));
       if (incomingRouteName === 'roles') {
         if (restore || sectors.length) explorerStore.sectorFilters = sectors;
-        if (restore || typeof incomingQuery.track === 'string') {
-          explorerStore.trackFilter = typeof incomingQuery.track === 'string' ? incomingQuery.track : '';
-        }
+        const tracks = readStringArray(incomingQuery.track).filter((track) => datasetStore.roles.some((role) => role.track === track));
+        if (restore || tracks.length) explorerStore.trackFilters = tracks;
         if (focusedRole && datasetStore.roleByKey[focusedRole]) await explorerStore.openRole(datasetStore.dataset, focusedRole);
         else explorerStore.closeRole();
       } else explorerStore.closeRole();
@@ -282,7 +281,7 @@ export function useUrlSync() {
       explorerStore.sectorFilters.join('|'),
       explorerStore.skillSectors.join('|'),
       explorerStore.skillScope,
-      explorerStore.trackFilter,
+      explorerStore.trackFilters.join('|'),
       explorerStore.matrix.scope,
       explorerStore.matrix.reverse,
       explorerStore.skillSearchQuery,

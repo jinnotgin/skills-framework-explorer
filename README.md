@@ -33,7 +33,7 @@ npm test
 
 ## What the App Does
 
-- Explore job roles by sector and track
+- Explore job roles by sector and track, with several of each at once
 - Analyse selected roles into a role-centric skills view
 - Compare two analysed roles side by side
 - Browse the same results from a skill-centric view

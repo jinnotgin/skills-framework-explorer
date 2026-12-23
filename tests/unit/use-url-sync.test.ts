@@ -294,17 +294,20 @@ describe('useUrlSync', () => {
     expect(store.selectedRoleKeys).toEqual([roleKeys[1]]);
     wrapper.unmount();
   });
-  it('reads one or several sectors, ignores unknown ones and writes them back', async () => {
-    const { wrapper, router } = await mountHarness('/roles?sector=Technology&sector=Gone');
+  it('reads one or several sectors and tracks, ignores unknown ones and writes them back', async () => {
+    const { wrapper, router } = await mountHarness('/roles?sector=Technology&sector=Gone&track=Engineering&track=Gone');
     const two = { ...fixture, jobRoleDescriptions: [...fixture.jobRoleDescriptions, { Sector: 'Design', Track: 'UX', 'Job Role': 'Designer' }] };
     useDatasetStore().setDataset(createNormalizedDataset(two as DatasetRawData), 'upload');
     await settle();
     const store = useExplorerStore();
     expect(store.sectorFilters).toEqual(['Technology']);
     expect(router.currentRoute.value.query.sector).toBe('Technology');
+    expect(store.trackFilters).toEqual(['Engineering']);
     store.sectorFilters = ['Technology', 'Design'];
+    store.trackFilters = ['Engineering', 'UX'];
     await settle();
     expect(router.currentRoute.value.query.sector).toEqual(['Technology', 'Design']);
+    expect(router.currentRoute.value.query.track).toEqual(['Engineering', 'UX']);
     wrapper.unmount();
   });
   it('lists every skill next to a selection when the link asks for it', async () => {

@@ -1,7 +1,7 @@
 <template>
   <ul v-if="items.length" class="filter-chips" aria-label="Active filters">
-    <li v-for="item in items" :key="item">
-      <button type="button" :aria-label="'Remove filter ' + item" @click="$emit('remove', item)">{{ item }}<X :size="13" /></button>
+    <li v-for="(item, i) in items" :key="i">
+      <button type="button" :aria-label="'Remove filter ' + item" :title="item" @click="$emit('remove', item, i)"><span>{{ item }}</span><X :size="13" /></button>
     </li>
     <li><button type="button" class="clear" @click="$emit('clear')">Clear filters</button></li>
   </ul>
@@ -10,7 +10,7 @@
 import { X } from 'lucide-vue-next';
 
 defineProps<{ items: string[] }>();
-defineEmits<{ remove: [item: string]; clear: [] }>();
+defineEmits<{ remove: [item: string, index: number]; clear: [] }>();
 </script>
 <style scoped>
 .filter-chips {
@@ -33,6 +33,12 @@ button {
 }
 button:hover {
   background: #ddd6ff;
+}
+span {
+  max-width: min(300px, 60vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 svg {
   flex: none;

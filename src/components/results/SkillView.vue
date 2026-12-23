@@ -17,7 +17,7 @@
         <button :aria-pressed="!showAllSkills" @click="explorerStore.skillScope = 'selected'">Selected roles</button>
         <button :aria-pressed="showAllSkills" @click="explorerStore.skillScope = 'all'">All skills</button>
       </div>
-      <SectorMenu v-if="showAllSkills" v-model="explorerStore.skillSectors" :items="sectorCounts" />
+      <UiPicker v-if="showAllSkills" v-model="explorerStore.skillSectors" class="sector-filter" label="Sectors" :options="sectorOptions" />
       <label class="find"
         ><Search :size="15" /><input
           v-model="skillInput"
@@ -140,7 +140,7 @@ import { buildAnalysis } from '../../lib/skills-framework/analysis';
 import { preloadedDatasetRepository } from '../../lib/skills-framework/preloadedRepository';
 import { delimited, requirements, roleRequirements, skillCodes } from '../../lib/skills-framework/report';
 import FilterChips from '../roles/FilterChips.vue';
-import SectorMenu from '../roles/SectorMenu.vue';
+import UiPicker from '../ui/UiPicker.vue';
 import SkillReference from '../ui/SkillReference.vue';
 import { matchHint, matchRank, scopeSkill } from '../../lib/skills-framework/workbench';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
@@ -189,13 +189,13 @@ function clearScope() {
 function removeSector(sector: string) {
   explorerStore.skillSectors = explorerStore.skillSectors.filter((s) => s !== sector);
 }
-const sectorCounts = computed(() => {
+const sectorOptions = computed(() => {
   const counts = new Map<string, number>();
   const all = showAllSkills.value ? results.value : null;
   for (const key of all?.uniqueSkillKeys ?? []) {
     for (const sector of new Set(all!.uniqueSkills[key].roles.map((role) => role.sector))) counts.set(sector, (counts.get(sector) ?? 0) + 1);
   }
-  return datasetStore.sectors.map((sector) => ({ sector, count: counts.get(sector) ?? 0 }));
+  return datasetStore.sectors.map((sector) => ({ value: sector, count: counts.get(sector) ?? 0 }));
 });
 
 const table = ref<InstanceType<typeof UiVirtualTable>>();
@@ -406,6 +406,10 @@ onBeforeUnmount(() => {
 }
 .find {
   flex: 0 1 480px;
+}
+.sector-filter {
+  flex: none;
+  width: 130px;
 }
 .density {
   margin-left: auto;

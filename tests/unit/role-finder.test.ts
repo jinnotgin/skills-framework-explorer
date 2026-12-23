@@ -24,7 +24,7 @@ const names = (view: ReturnType<typeof setup>['view']) => view.findAll('tbody .n
 
 it('combines several sectors, clears them at once and selects every match', async () => {
   const { view, store } = setup();
-  const sectors = () => view.findAll('.sectors input');
+  const sectors = () => view.findAll('.sectors [type=checkbox]');
   await sectors()[1].setValue(true);
   await sectors()[2].setValue(true);
   expect(names(view)).toEqual(['Baker', 'Chef', 'Nurse']);
@@ -37,13 +37,17 @@ it('combines several sectors, clears them at once and selects every match', asyn
   expect(store.selectedRoleKeys).toHaveLength(3);
 });
 
-it('drops a track that the chosen sectors do not have', async () => {
+it('combines tracks, and drops one that the chosen sectors do not have', async () => {
   const { view, store } = setup();
-  await view.get('select[aria-label="Track"]').setValue('Kitchen');
+  await view.get('[aria-label="Tracks"]').trigger('click');
+  const option = (name: string) => view.findAll('[role=option]').find((el) => el.text().includes(name))!;
+  await option('Kitchen').trigger('click');
   expect(names(view)).toEqual(['Baker', 'Chef']);
+  await option('Care').trigger('click');
+  expect(names(view)).toEqual(['Baker', 'Chef', 'Nurse']);
   store.sectorFilters = ['Health'];
   await flushPromises();
-  expect(store.trackFilter).toBe('');
+  expect(store.trackFilters).toEqual(['Care']);
   expect(names(view)).toEqual(['Nurse']);
 });
 

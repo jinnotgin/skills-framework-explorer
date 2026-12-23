@@ -150,16 +150,19 @@ it('keeps one comparison filter active when switching roles and toggling descrip
   await store.runAnalysis(data, keys.slice(0, 3));
   store.setCompareFilter('levels');
   const view = mount(CompareView, { global: { plugins: [pinia], provide: { [routeLocationKey]: { name: 'compare' } } } });
-  const filter = view.get<HTMLSelectElement>('select[aria-label="Filter comparison"]');
-  expect(filter.element.value).toBe('levels');
-  expect(filter.findAll('option')).toHaveLength(9);
-  await filter.setValue('equal');
+  const choose = async (label: string, option: string) => {
+    await view.get(`[aria-label^="${label}: "]`).trigger('click');
+    await view.findAll('[role=option]').find((el) => el.text().includes(option))!.trigger('click');
+    expect(view.find('[role=listbox]').exists()).toBe(false);
+  };
+  expect(view.find('[aria-label="Filter comparison: Different levels"]').exists()).toBe(true);
+  await choose('Filter comparison', 'Same levels');
   expect(view.text()).toContain('0 of 1 shown');
   await view.get('[aria-label="Swap roles"]').trigger('click');
   expect(store.compareSelection).toEqual({ role1: keys[1], role2: keys[0] });
-  await view.get('[aria-label="Role 2"]').setValue(keys[2]);
+  await choose('Role 2', keys[2].split('|||')[0]);
   expect(store.compareSelection.role2).toBe(keys[2]);
-  expect(filter.element.value).toBe('equal');
+  expect(store.compareFilter).toBe('equal');
   const descriptions = view.get('[aria-label="Show proficiency descriptions"]');
   await descriptions.trigger('click');
   expect(descriptions.attributes('aria-pressed')).toBe('true');
